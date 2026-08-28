@@ -5,42 +5,54 @@
   </div>
 
   <div class="row g-4 justify-content-center w-100 px-md-5">
-    <!-- Card Cheques -->
-    <div *hasPermission="50" class="col-12 col-sm-6 col-md-4 col-lg-3 d-flex">
-      <div class="menu-card text-center p-4 w-100" [routerLink]="['/ordp-cheques']">
+    <!-- Card Cuentas por Pagar (Engloba Autorización de Pagos) -->
+    <div *ngIf="permService.has(52)" class="col-12 col-sm-6 col-md-5 col-lg-4 d-flex">
+      <div class="menu-card text-center p-4 w-100 d-flex flex-column" style="cursor: default;">
         <div class="menu-card-icon-wrapper mb-3">
-          <img src="/assets/images/cheque.png" alt="Cheques" class="menu-card-img">
+          <i class="bi bi-wallet2 text-primary" style="font-size: 3.8rem;"></i>
         </div>
-        <h4 class="menu-card-title">Cheques</h4>
-        <p class="menu-card-description">Gestión y control de órdenes de pago con cheques</p>
-        <div class="menu-card-action mt-auto">
-          <span class="btn btn-outline-primary w-100">Ingresar</span>
+        <h4 class="menu-card-title">Cuentas por Pagar</h4>
+        <p class="menu-card-description">Gestión de obligaciones financieras y autorizaciones de pago</p>
+        
+        <div class="menu-card-actions-group mt-auto d-flex flex-column gap-2 w-100">
+          <a [routerLink]="['/aut-pagos']" class="btn btn-outline-primary w-100 d-flex align-items-center justify-content-center gap-2 py-2 text-decoration-none" style="border-radius: 50px;">
+            <img src="/assets/images/check.png" width="18" height="18" alt="Autorización de Pagos">
+            <span class="fw-semibold">Autorización de Pagos</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card Orden de Pago (Engloba Cheques y Transacciones) -->
+    <div *ngIf="permService.has(50) || permService.has(52)" class="col-12 col-sm-6 col-md-5 col-lg-4 d-flex">
+      <div class="menu-card text-center p-4 w-100 d-flex flex-column" style="cursor: default;">
+        <div class="menu-card-icon-wrapper mb-3">
+          <i class="bi bi-file-earmark-text text-primary" style="font-size: 3.8rem;"></i>
+        </div>
+        <h4 class="menu-card-title">Orden de Pago</h4>
+        <p class="menu-card-description">Gestión de cheques y transacciones de pago</p>
+        
+        <div class="menu-card-actions-group mt-auto d-flex flex-column gap-2 w-100">
+          <a *hasPermission="50" [routerLink]="['/ordp-cheques']" class="btn btn-outline-primary w-100 d-flex align-items-center justify-content-center gap-2 py-2 text-decoration-none" style="border-radius: 50px;">
+            <img src="/assets/images/cheque.png" width="18" height="18" alt="Cheques">
+            <span class="fw-semibold">Cheques</span>
+          </a>
+          <a *hasPermission="52" [routerLink]="['/ordp-transacciones']" class="btn btn-outline-primary w-100 d-flex align-items-center justify-content-center gap-2 py-2 text-decoration-none" style="border-radius: 50px;">
+            <img src="/assets/images/transaccion.png" width="18" height="18" alt="Transacciones">
+            <span class="fw-semibold">Transacciones</span>
+          </a>
         </div>
       </div>
     </div>
 
     <!-- Card ATS -->
-    <div *hasPermission="51" class="col-12 col-sm-6 col-md-4 col-lg-3 d-flex">
+    <div *hasPermission="51" class="col-12 col-sm-6 col-md-5 col-lg-4 d-flex">
       <div class="menu-card text-center p-4 w-100" [routerLink]="['/ats']">
         <div class="menu-card-icon-wrapper mb-3">
           <img src="/assets/images/ats.png" alt="ATS" class="menu-card-img">
         </div>
         <h4 class="menu-card-title">ATS</h4>
         <p class="menu-card-description">Anexo Transaccional Simplificado y consultas tributarias</p>
-        <div class="menu-card-action mt-auto">
-          <span class="btn btn-outline-primary w-100">Ingresar</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Card Transacciones -->
-    <div *hasPermission="52" class="col-12 col-sm-6 col-md-4 col-lg-3 d-flex">
-      <div class="menu-card text-center p-4 w-100" [routerLink]="['/ordp-transacciones']">
-        <div class="menu-card-icon-wrapper mb-3">
-          <img src="/assets/images/transaccion.png" alt="Transacciones" class="menu-card-img">
-        </div>
-        <h4 class="menu-card-title">Transacciones</h4>
-        <p class="menu-card-description">Registro y visualización de órdenes de pago transaccionales</p>
         <div class="menu-card-action mt-auto">
           <span class="btn btn-outline-primary w-100">Ingresar</span>
         </div>

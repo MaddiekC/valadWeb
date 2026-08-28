@@ -1,0 +1,166 @@
+<h4 style="color: rgb(1, 1, 199);">AUTORIZACIÓN DE PAGOS</h4>
+
+<!-- Barra de Controles: Empresa, Fecha Corte, Búsqueda Proveedor y Búsqueda Número -->
+<div class="row mb-3 g-3 align-items-end">
+    <div class="col-md-3">
+        <label for="selectEmpresa" class="form-label mb-0 fw-bold">Empresa:</label>
+        <select id="selectEmpresa" class="form-select form-select-sm"
+            [(ngModel)]="empresaSeleccionada" (change)="onEmpresaChange()">
+            <option *ngFor="let emp of empresas" [value]="emp.idEmpresa">
+                {{ emp.nombre }} ({{ emp.abreviatura }})
+            </option>
+        </select>
+    </div>
+
+    <div class="col-md-3">
+        <label for="fechaCorte" class="form-label mb-0 fw-bold">Fecha Corte:</label>
+        <input id="fechaCorte" type="date" class="form-control form-control-sm"
+            [(ngModel)]="fechaCorte" (change)="onFechaChange()">
+    </div>
+
+    <div class="col-md-3">
+        <label for="buscarProveedor" class="form-label mb-0 fw-bold">Buscar Proveedor:</label>
+        <input id="buscarProveedor" type="text" class="form-control form-control-sm"
+            placeholder="Código o Nombre..." [(ngModel)]="filtroProveedor"
+            (input)="aplicarFiltrosProveedores()">
+    </div>
+
+    <div class="col-md-3">
+        <label for="buscarNumero" class="form-label mb-0 fw-bold">Buscar Número Fac.:</label>
+        <input id="buscarNumero" type="text" class="form-control form-control-sm"
+            placeholder="Número de Factura..." [(ngModel)]="filtroNumero"
+            (input)="aplicarFiltrosFacturas()">
+    </div>
+</div>
+
+<div class="row">
+    <!-- Tabla Maestra: Proveedores y Cupos -->
+    <div class="col-12 mb-4">
+        <div class="card shadow-sm border-0" style="border-radius: 12px; overflow: hidden;">
+            <div class="card-header bg-success text-white py-2 fw-bold text-uppercase" style="font-size: 0.8rem;">
+                Proveedores y Cupos
+            </div>
+            <div class="premium-table-card" style="margin-bottom: 0; border-radius: 0; box-shadow: none;">
+                <table class="premium-table">
+                    <colgroup>
+                        <col style="width: 25%;">
+                        <col style="width: 45%;">
+                        <col style="width: 8%;">
+                        <col style="width: 8%;">
+                        <col style="width: 8%;">
+                        <col style="width: 8%;">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th>Código</th>
+                            <th>Nombre</th>
+                            <th>Cupo</th>
+                            <th>Pendiente</th>
+                            <th>Pago</th>
+                            <th>Saldo</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let prov of proveedoresFiltrados | paginate: { itemsPerPage: itemsPorPaginaProveedores, currentPage: paginaActualProveedores, id: 'provs' }"
+                            (click)="seleccionarProveedor(prov)"
+                            [class.table-active]="proveedorSeleccionado?.codigo === prov.codigo"
+                            style="cursor: pointer;">
+                            <td class="text-center fw-bold">{{ prov.codigo }}</td>
+                            <td>{{ prov.nombre }}</td>
+                            <td class="text-end">{{ prov.cupo | currency:'USD':'symbol':'1.0-0' }}</td>
+                            <td class="text-end">{{ prov.valor | currency:'USD':'symbol':'1.0-0' }}</td>
+                            <td class="text-end">{{ prov.pago | currency:'USD':'symbol':'1.0-0' }}</td>
+                            <td class="text-end">{{ prov.saldo | currency:'USD':'symbol':'1.0-0' }}</td>
+                        </tr>
+                        <tr *ngIf="proveedoresFiltrados.length === 0">
+                            <td colspan="6" class="text-center text-muted py-3">
+                                No se encontraron proveedores.
+                            </td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="6" class="text-center">
+                                <pagination-controls id="provs" (pageChange)="paginaActualProveedores = $event" [autoHide]="true" [maxSize]="6"
+                                    previousLabel="«" nextLabel="»">
+                                </pagination-controls>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabla Detalle: Autorización de Pagos -->
+    <div class="col-12">
+        <div class="card shadow-sm border-0" style="border-radius: 12px; overflow: hidden;">
+            <div class="card-header bg-primary text-white py-2 fw-bold text-uppercase d-flex justify-content-between align-items-center" style="font-size: 0.8rem;">
+                <span>Autorizaciones de Pago</span>
+                <span *ngIf="proveedorSeleccionado" class="badge bg-light text-primary">
+                    {{ proveedorSeleccionado.nombre }}
+                </span>
+            </div>
+            <div class="premium-table-card" style="margin-bottom: 0; border-radius: 0; box-shadow: none;">
+                <table class="premium-table">
+                    <colgroup>
+                        <col style="width: 5%;">
+                        <col style="width: 15%;">
+                        <col style="width: 25%;">
+                        <col style="width: 10%;">
+                        <col style="width: 10%;">
+                        <col style="width: 15%;">
+                        <col style="width: 10%;">
+                        <col style="width: 10%;">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th>Factura</th>
+                            <th>Motivo</th>
+                            <th>Concepto</th>
+                            <th>Tipo</th>
+                            <th>Cuota</th>
+                            <th>F. Emi</th>
+                            <th>F. Venc</th>
+                            <th>Saldo</th>
+                            <th>D. Vencidos</th>
+                            <th>Estado</th>
+                            <th>Valor</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let factura of facturasFiltradas | paginate: { itemsPerPage: itemsPorPaginaFacturas, currentPage: paginaActualFacturas, id: 'facts' }">
+                            <td class="text-center">{{ factura.documento }}</td>
+                            <td class="text-center">{{ factura.motivo }}</td>
+                            <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" [title]="factura.concepto">
+                                {{ factura.concepto }}
+                            </td>
+                            <td class="text-center">{{ factura.tipo }}</td>
+                            <td class="text-center">{{ factura.cuota }}</td>
+                            <td class="text-center">{{ factura.emision | date: 'dd/MM/yyyy' }}</td>
+                            <td class="text-center">{{ factura.vencimiento | date: 'dd/MM/yyyy' }}</td>
+                            <td class="text-end">{{ factura.saldo | currency:'USD':'symbol':'1.2-2' }}</td>
+                            <td class="text-center">{{ factura.dias_vencidos }}</td>
+                            <td class="text-center">{{ factura.estado }}</td>
+                            <td class="text-end">{{ factura.valor | currency:'USD':'symbol':'1.2-2' }}</td>
+                        </tr>
+                        <tr *ngIf="facturasFiltradas.length === 0">
+                            <td colspan="10" class="text-center text-muted py-3">
+                                {{ proveedorSeleccionado ? 'No hay autorizaciones registradas para este proveedor en la fecha corte.' : 'Seleccione un proveedor a la izquierda para ver su detalle.' }}
+                            </td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="10" class="text-center">
+                                <pagination-controls id="facts" (pageChange)="paginaActualFacturas = $event" [autoHide]="true" [maxSize]="5"
+                                    previousLabel="«" nextLabel="»">
+                                </pagination-controls>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

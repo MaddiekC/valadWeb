@@ -16,6 +16,11 @@ export const routes: Routes = [
         data: { title: 'Menu' }
       },
       {
+        path: 'aut-pagos',
+        loadComponent: () => import('./component/aut-pagos/aut-pagos.component').then(m => m.AutPagosComponent),
+        data: { title: 'Aut. Pagos' }
+      },
+      {
         path: 'ordp-cheques',
         loadComponent: () => import('./component/ordp-cheques/ordp-cheques.component').then(m => m.OrdpChequesComponent),
         data: { title: 'Ordp-Cheques' }

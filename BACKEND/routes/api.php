@@ -33,6 +33,9 @@ Route::group(
         Route::get('/ats/catalogo-retenciones', [AtsController::class, 'obtenerCatalogoRetenciones']);
         Route::put('/ats/retencion/autorizacion', [AtsController::class, 'actualizarAutorizacionRetencion']);
         Route::get('/pagosCheques', [DetallePagoController::class, 'listarCheques']);
+        Route::get('/pagosTransacciones', [DetallePagoController::class, 'listarTransacciones']);
+        Route::get('/autPagos', [DetallePagoController::class, 'autPagos']);
+        Route::get('/cuposProv', [DetallePagoController::class, 'cuposProv']);
     
         Route::get('/usuarios', [UserController::class, 'index']); // Listar usuarios
         Route::post('/usuarios', [UserController::class, 'store']); // Crear usuario

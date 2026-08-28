@@ -1,0 +1,151 @@
+.btnAngosto {
+    border: none;
+    color: white;
+    padding: 1px 2px;
+    text-align: center;
+    text-decoration: none;
+    display: inline-block;
+    font-size: 16px;
+    margin: 3px 4px;
+    cursor: pointer;
+    border-radius: 4px;
+}
+
+.btnSaveEdit {
+    background-color: #33b444;
+    border: none;
+    color: white;
+    padding: 1px 2px;
+    text-align: center;
+    text-decoration: none;
+    display: inline-block;
+    font-size: 16px;
+    margin: 3px 4px;
+    cursor: pointer;
+    border-radius: 4px;
+    width: 70px;
+}
+
+.btnCancelEdit {
+    background-color: #706e6f;
+    border: none;
+    color: white;
+    padding: 1px 2px;
+    text-align: center;
+    text-decoration: none;
+    display: inline-block;
+    font-size: 16px;
+    margin: 3px 4px;
+    cursor: pointer;
+    border-radius: 4px;
+    width: 70px;
+}
+
+.btnSiembra-Rebrote {
+    border: none;
+    color: rgb(0, 0, 0);
+    padding: 1px 2px;
+    text-align: center;
+    text-decoration: none;
+    display: inline-block;
+    font-size: 16px;
+    margin: 3px 4px;
+    cursor: pointer;
+    border-radius: 4px;
+}
+
+.input-contenedor {
+  position: relative;
+  border: 1px solid #ced4da;
+  border-radius: 5px;
+  padding: 20px 8px 3px 8px;
+  margin-bottom: 6px;
+ 
+}
+
+.input-contenedor label {
+  font-size: 12px;
+  color: #6c757d;
+  position: absolute;
+  top: -1px;
+  padding: 0 4px;
+}
+
+.premium-table-card {
+    background: #ffffff;
+    border-radius: 12px;
+    border: 1px solid rgba(25, 135, 84, 0.15);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    overflow-x: auto;
+    margin-bottom: 20px;
+    width: 100%;
+}
+
+/* Custom scrollbar for premium card */
+.premium-table-card::-webkit-scrollbar {
+    height: 8px;
+}
+.premium-table-card::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 12px;
+}
+.premium-table-card::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 12px;
+    border: 2px solid #f1f5f9;
+}
+.premium-table-card::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
+
+.premium-table {
+    width: 100%;
+    margin-bottom: 0;
+    color: #334155;
+    border-collapse: collapse;
+}
+
+.premium-table thead {
+    background: linear-gradient(135deg, #198754, #146c43);
+    color: #ffffff;
+}
+
+.premium-table th {
+    font-weight: 600;
+    font-size: 0.72rem;
+    letter-spacing: 0.2px;
+    padding: 8px 4px;
+    text-transform: uppercase;
+    border: none;
+    vertical-align: middle;
+}
+
+.premium-table tbody tr {
+    border-bottom: 1px solid #f1f5f9;
+    transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+.premium-table tbody tr:last-child {
+    border-bottom: none;
+}
+
+.premium-table tbody tr:hover {
+    background-color: rgba(25, 135, 84, 0.04) !important;
+}
+
+.premium-table td {
+    padding: 5px 3px;
+    font-size: 0.72rem;
+    vertical-align: middle;
+    color: #475569;
+}
+
+.premium-table tbody tr:nth-of-type(odd) {
+    background-color: rgba(248, 250, 252, 0.8);
+}
+
+.premium-table tbody tr.table-active {
+    background-color: rgba(25, 135, 84, 0.12) !important;
+    border-left: 4px solid #198754;
+    font-weight: 500;
+}

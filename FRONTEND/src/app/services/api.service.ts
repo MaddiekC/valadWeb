@@ -29,8 +29,48 @@ export class ApiService {
   }
 
   //-----Cheques--------//
-  getPagosCheques(empresaId?: number): Observable<any> {
-    const url = empresaId ? `${this.baseUrl}/pagosCheques?empresa_id=${empresaId}` : `${this.baseUrl}/pagosCheques`;
+  getPagosCheques(empresaId?: number, fechaInicio?: string, fechaFin?: string, banco?: string): Observable<any> {
+    let url = `${this.baseUrl}/pagosCheques?`;
+    if (empresaId) url += `empresa_id=${empresaId}&`;
+    if (fechaInicio) url += `fecha_inicio=${fechaInicio}&`;
+    if (fechaFin) url += `fecha_fin=${fechaFin}&`;
+    if (banco) url += `banco=${encodeURIComponent(banco)}&`;
+    if (url.endsWith('&') || url.endsWith('?')) {
+      url = url.slice(0, -1);
+    }
+    return this.http.get(url);
+  }
+
+  getPagosTransacciones(empresaId?: number, fechaInicio?: string, fechaFin?: string, banco?: string): Observable<any> {
+    let url = `${this.baseUrl}/pagosTransacciones?`;
+    if (empresaId) url += `empresa_id=${empresaId}&`;
+    if (fechaInicio) url += `fecha_inicio=${fechaInicio}&`;
+    if (fechaFin) url += `fecha_fin=${fechaFin}&`;
+    if (banco) url += `banco=${encodeURIComponent(banco)}&`;
+    if (url.endsWith('&') || url.endsWith('?')) {
+      url = url.slice(0, -1);
+    }
+    return this.http.get(url);
+  }
+
+  getAutPagos(empresaId?: number, fechaCorte?: string, codigoProveedor?: string): Observable<any> {
+    let url = `${this.baseUrl}/autPagos?`;
+    if (empresaId) url += `empresa_id=${empresaId}&`;
+    if (fechaCorte) url += `fecha_fin=${fechaCorte}&`;
+    if (codigoProveedor) url += `codigo=${encodeURIComponent(codigoProveedor)}&`;
+    if (url.endsWith('&') || url.endsWith('?')) {
+      url = url.slice(0, -1);
+    }
+    return this.http.get(url);
+  }
+
+  getCuposProv(empresaId?: number, codigoProveedor?: string): Observable<any> {
+    let url = `${this.baseUrl}/cuposProv?`;
+    if (empresaId) url += `empresa_id=${empresaId}&`;
+    if (codigoProveedor) url += `codigo=${encodeURIComponent(codigoProveedor)}&`;
+    if (url.endsWith('&') || url.endsWith('?')) {
+      url = url.slice(0, -1);
+    }
     return this.http.get(url);
   }
 

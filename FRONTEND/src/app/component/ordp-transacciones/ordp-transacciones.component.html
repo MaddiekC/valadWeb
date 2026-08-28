@@ -1,1 +1,171 @@
 <h4 style="color: rgb(1, 1, 199);">TRANSACCIONES</h4>
+
+<!-- Barra de Controles: Empresa, Fechas, Banco y Búsqueda -->
+<div class="row mb-3 g-3 align-items-center">
+    <div class="col-auto">
+        <label for="selectEmpresa" class="form-label mb-0 fw-bold">Empresa:</label>
+        <select id="selectEmpresa" class="form-select form-select-sm" style="min-width: 220px;"
+            [(ngModel)]="empresaSeleccionada" (change)="onEmpresaChange()">
+            <option *ngFor="let emp of empresas" [value]="emp.idEmpresa">
+                {{ emp.nombre }} ({{ emp.abreviatura }})
+            </option>
+        </select>
+    </div>
+
+    <div class="col-auto">
+        <label for="fechaInicio" class="form-label mb-0 fw-bold">Desde:</label>
+        <input id="fechaInicio" type="date" class="form-control form-control-sm"
+            [(ngModel)]="fechaInicio" (change)="onFechaChange()">
+    </div>
+
+    <div class="col-auto">
+        <label for="fechaFin" class="form-label mb-0 fw-bold">Hasta:</label>
+        <input id="fechaFin" type="date" class="form-control form-control-sm"
+            [(ngModel)]="fechaFin" (change)="onFechaChange()">
+    </div>
+
+    <div class="col-auto">
+        <label for="selectBanco" class="form-label mb-0 fw-bold">Banco:</label>
+        <select id="selectBanco" class="form-select form-select-sm" style="min-width: 180px;"
+            [(ngModel)]="bancoSeleccionado" (change)="aplicarFiltros()">
+            <option value="">Todos los Bancos</option>
+            <option *ngFor="let banco of bancosDisponibles" [value]="banco">
+                {{ banco }}
+            </option>
+        </select>
+    </div>
+
+    <div class="col-auto ms-auto">
+        <label for="buscarFiltro" class="form-label mb-0 fw-bold">Buscar:</label>
+        <input id="buscarFiltro" type="text" class="form-control form-control-sm" style="width: 220px;"
+            placeholder="No.Comp, Beneficiario, Ruc..." [(ngModel)]="filtroBusqueda"
+            (input)="aplicarFiltros()">
+    </div>
+</div>
+
+<div class="premium-table-card">
+    <table class="premium-table">
+        <colgroup>
+            <col>
+            <col>
+            <col>
+            <col>
+            <col>
+            <col>
+            <col>
+            <col>
+            <col>
+            <col *hasPermission="12">
+        </colgroup>
+        <thead style="text-align: center;">
+            <tr>
+                <th>Aceptar</th>
+                <th>No.Comp.</th>
+                <th>Fecha</th>
+                <th>Ruc</th>
+                <th>Beneficiario</th>
+                <th>Banco</th>
+                <th>Concepto</th>
+                <th>Valor</th>
+                <th>Cta.Corriente</th>
+                <th *hasPermission="12">...</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr
+                *ngFor="let transaccion of transaccionesFiltradas | paginate: { itemsPerPage: itemsPorPagina, currentPage: paginaActual }">
+                <!-- Columna Checkbox -->
+                <td class="text-center">
+                    <input type="checkbox" id="aprobar" name="aprobar" value="1">
+                </td>
+
+                <!-- Columna No.Comp -->
+                <td class="text-center">
+                    {{ transaccion.num_comp }}
+                </td>
+
+                <!-- Columna Fecha -->
+                <td class="text-center">
+                    {{ transaccion.fecha_pago | date: 'dd/MM/yyyy' }}
+                </td>
+
+                <!-- Columna Ruc -->
+                <td class="text-center">
+                    {{ transaccion.ruc }}
+                </td>
+
+                <!-- Columna Beneficiario -->
+                <td>
+                    {{ transaccion.beneficiario }}
+                </td>
+
+                <!-- Columna Banco -->
+                <td class="text-center">
+                    {{ transaccion.banco }}
+                </td>
+
+                <!-- Columna Concepto -->
+                <td style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+                    [title]="transaccion.concepto">
+                    {{ transaccion.concepto }}
+                </td>
+
+                <!-- Columna Valor -->
+                <td class="text-end">
+                    {{ transaccion.valor | currency:'USD':'symbol':'1.2-2' }}
+                </td>
+
+                <!-- Columna Cta.Corriente -->
+                <td class="text-center">
+                    {{ transaccion.nro_cuenta }}
+                </td>
+
+                <!-- Acciones -->
+                <td *hasPermission="12" class="d-flex justify-content-center align-items-center">
+                    <button *hasPermission="13" class="btn btnAngosto " data-bs-toggle="tooltip" title="Editar registro"
+                        style="background-color:#e7bd35 ;" (click)="startEdit(transaccion.id_fila)">
+                        <i class="bi bi-pencil"></i>
+                    </button>
+                    <button *hasPermission="14" class="btn btnAngosto " data-bs-toggle="tooltip"
+                        title="Eliminar registro" style="background-color:#e7354d ;"
+                        (click)="openConfirmModal(transaccion.id_fila)">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </td>
+            </tr>
+            <tr *ngIf="transaccionesFiltradas.length === 0">
+                <td [attr.colspan]="10" class="text-center text-muted py-3">
+                    No se encontraron registros de transacciones para los criterios seleccionados.
+                </td>
+            </tr>
+        </tbody>
+        <tfoot>
+            <tr>
+                <td [attr.colspan]="10" class="text-center">
+                    <pagination-controls (pageChange)="paginaActual = $event" [autoHide]="true" [maxSize]="15"
+                        previousLabel="«" nextLabel="»">
+                    </pagination-controls>
+                </td>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+
+<!-- Confirm Modal -->
+<div class="modal fade" tabindex="-1" aria-labelledby="confirmModalLabel" #confirmModal>
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="confirmModalLabel">Confirmar eliminación</h5>
+                <button type="button" class="btn-close" aria-label="Cerrar" (click)="cancelDelete()"></button>
+            </div>
+            <div class="modal-body">
+                ¿Estás seguro de que deseas eliminar este registro?
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-danger" (click)="confirmDelete()">Sí</button>
+                <button type="button" class="btn btn-secondary" (click)="cancelDelete()">No</button>
+            </div>
+        </div>
+    </div>
+</div>
