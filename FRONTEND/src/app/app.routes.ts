@@ -31,6 +31,11 @@ export const routes: Routes = [
         data: { title: 'Ordp-Transacciones' }
       },
       {
+        path: 'orden-pago',
+        loadComponent: () => import('./component/orden-pago/orden-pago.component').then(m => m.OrdenPagoComponent),
+        data: { title: 'Orden de Pago' }
+      },
+      {
         path: 'ats',
         loadComponent: () => import('./component/ats/ats.component').then(m => m.AtsComponent),
         data: { title: 'ATS' }
@@ -39,7 +44,22 @@ export const routes: Routes = [
         path: 'usuario',
         loadComponent: () => import('./component/usuario/usuario.component').then(m => m.UsuarioComponent),
         data: { title: 'Usuarios' }
-      }
+      },
+      // {
+      //   path: 'sist-inventario',
+      //   loadComponent: () => import('./component/sist-inventario/sist-inventario.component').then(m => m.SistemasComponent),
+      //   data: { title: 'Inventario de Equipos' }
+      // },
+      // {
+      //   path: 'sis-inventario',
+      //   redirectTo: 'sist-inventario',
+      //   pathMatch: 'full'
+      // },
+      // {
+      //   path: 'sistemas',
+      //   redirectTo: 'sist-inventario',
+      //   pathMatch: 'full'
+      // }
     ]
   },
   {

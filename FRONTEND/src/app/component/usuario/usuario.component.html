@@ -134,7 +134,7 @@
 
 <!-- Modal para Gestionar Permisos -->
 <div class="modal fade" tabindex="-1" aria-labelledby="permisosModalLabel" aria-hidden="true" #permisosModal>
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content shadow-lg border-0 rounded-3">
             <div class="modal-header bg-primary text-white">
                 <h5 class="modal-title" id="permisosModalLabel">
@@ -142,7 +142,7 @@
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            <div class="modal-body p-4">
+            <div class="modal-body p-4 permisos-scroll">
                 <div *ngIf="permisosError" class="alert alert-danger" role="alert">
                     <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ permisosError }}
                 </div>
@@ -195,7 +195,7 @@
 
 <!-- Modal para Gestionar Empresas Autorizadas -->
 <div class="modal fade" tabindex="-1" aria-labelledby="empresasModalLabel" aria-hidden="true" #empresasModal>
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content shadow-lg border-0 rounded-3">
             <div class="modal-header bg-success text-white">
                 <h5 class="modal-title" id="empresasModalLabel">
@@ -203,7 +203,7 @@
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            <div class="modal-body p-4">
+            <div class="modal-body p-4 permisos-scroll">
                 <div *ngIf="empresasError" class="alert alert-danger" role="alert">
                     <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ empresasError }}
                 </div>

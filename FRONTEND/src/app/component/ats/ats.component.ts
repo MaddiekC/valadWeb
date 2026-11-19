@@ -390,6 +390,15 @@ export class AtsComponent {
   ngAfterViewInit(): void {
     this.modalInstance = new bootstrap.Modal(this.confirmModal.nativeElement);
     this.detallesModalInstance = new bootstrap.Modal(this.detallesModal.nativeElement);
+
+    if (this.detallesModal?.nativeElement) {
+      this.detallesModal.nativeElement.addEventListener('hidden.bs.modal', () => {
+        this.facturaSeleccionada = null;
+        this.editandoAut = false;
+        this.tempAut = '';
+      });
+    }
+
     const tooltipTriggerList = Array.from(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
     tooltipTriggerList.forEach((tooltipTriggerEl: Element) => {
       new bootstrap.Tooltip(tooltipTriggerEl);
@@ -415,9 +424,10 @@ export class AtsComponent {
   }
 
   verDetallesFactura(atsItem: ats): void {
-    this.facturaSeleccionada = atsItem;
+    this.facturaSeleccionada = null;
     this.editandoAut = false;
     this.tempAut = '';
+    this.facturaSeleccionada = atsItem;
     if (this.detallesModalInstance) {
       this.detallesModalInstance.show();
     }
@@ -427,6 +437,9 @@ export class AtsComponent {
     if (this.detallesModalInstance) {
       this.detallesModalInstance.hide();
     }
+    this.facturaSeleccionada = null;
+    this.editandoAut = false;
+    this.tempAut = '';
   }
 
   activarEdicion(): void {

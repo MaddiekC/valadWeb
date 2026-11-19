@@ -129,6 +129,18 @@ return [
             'prefix_indexes' => true,
         ],
 
+        'sqlsrv_db5' => [
+            'driver' => env('DB_5_CONNECTION', 'sqlsrv'),
+            'host' => env('DB_5_HOST', '127.0.0.1'),
+            'port' => env('DB_5_PORT', '1433'),
+            'database' => env('DB_5_DATABASE', 'forge'),
+            'username' => env('DB_5_USERNAME', 'forge'),
+            'password' => env('DB_5_PASSWORD', 'forge'),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+        ],
+
     ],
 
     /*

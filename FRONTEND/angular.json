@@ -13,7 +13,10 @@
         "build": {
           "builder": "@angular-devkit/build-angular:application",
           "options": {
-            "outputPath": "dist/valadweb",
+            "outputPath": {
+              "base": "dist/valadweb",
+              "browser": ""
+            },
             "index": "src/index.html",
             "browser": "src/main.ts",
             "polyfills": [
@@ -33,6 +36,10 @@
               "src/assets",
               {
                 "glob": "**/*",
+                "input": "public"
+              },
+              {
+                "glob": ".htaccess",
                 "input": "public"
               }
             ],
@@ -56,8 +63,8 @@
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "2kB",
-                  "maximumError": "4kB"
+                  "maximumWarning": "6kB",
+                  "maximumError": "10kB"
                 }
               ],
               "outputHashing": "all"
@@ -104,6 +111,10 @@
               "src/assets",
               {
                 "glob": "**/*",
+                "input": "public"
+              },
+              {
+                "glob": ".htaccess",
                 "input": "public"
               }
             ],

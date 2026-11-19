@@ -5,6 +5,7 @@ use App\Http\Controllers\EmpresaController;
 use App\Http\Controllers\DetallePagoController;
 use App\Http\Controllers\AtsController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\InventarioEquipoController;
 
 use Illuminate\Support\Facades\Route;
 
@@ -35,6 +36,14 @@ Route::group(
         Route::get('/pagosCheques', [DetallePagoController::class, 'listarCheques']);
         Route::get('/pagosTransacciones', [DetallePagoController::class, 'listarTransacciones']);
         Route::get('/autPagos', [DetallePagoController::class, 'autPagos']);
+        Route::get('/autPagosAp', [DetallePagoController::class, 'autPagosAp']);
+        Route::post('/insertaAutPago', [DetallePagoController::class, 'insertaAutPago']);
+        Route::get('/autPagosHist', [DetallePagoController::class, 'autPagosHist']);
+        Route::get('/autPagosDetalles', [DetallePagoController::class, 'autPagosDetalles']);
+        Route::put('/autPagosDetalles/{id?}', [DetallePagoController::class, 'actualizaAutPagoDetalle']);
+        Route::delete('/autPagosDetalles/{id?}', [DetallePagoController::class, 'eliminaAutPagoDetalle']);
+        Route::delete('/autPagos/{id?}', [DetallePagoController::class, 'eliminaAutPago']);
+        Route::post('/agregarDetallesAutPago', [DetallePagoController::class, 'agregarDetallesAutPago']);
         Route::get('/cuposProv', [DetallePagoController::class, 'cuposProv']);
     
         Route::get('/usuarios', [UserController::class, 'index']); // Listar usuarios
@@ -45,5 +54,14 @@ Route::group(
         Route::put('/usuarios/{id}/transacciones', [UserController::class, 'updateUserTransacciones']); // Actualizar permisos de un usuario
         Route::get('/usuarios/{id}/empresas', [UserController::class, 'getUserEmpresas']); // Listar empresas autorizadas de un usuario
         Route::put('/usuarios/{id}/empresas', [UserController::class, 'updateUserEmpresas']); // Actualizar empresas autorizadas de un usuario
+
+        // Inventario de Equipos
+        Route::get('/inventario-equipos', [InventarioEquipoController::class, 'index']);
+        Route::get('/inventario-equipos/tipos', [InventarioEquipoController::class, 'tipos']);
+        Route::get('/inventario-equipos/lugares', [InventarioEquipoController::class, 'lugares']);
+        Route::get('/inventario-equipos/{id}', [InventarioEquipoController::class, 'show']);
+        Route::post('/inventario-equipos', [InventarioEquipoController::class, 'store']);
+        Route::put('/inventario-equipos/{id}', [InventarioEquipoController::class, 'update']);
+        Route::delete('/inventario-equipos/{id}', [InventarioEquipoController::class, 'destroy']);
     }
 );

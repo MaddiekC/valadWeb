@@ -1,0 +1,1028 @@
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h4 style="color: rgb(1, 1, 199);" class="mb-0">ORDEN DE PAGO</h4>
+    <!-- Total Pendiente Empresa Compacto -->
+    <div *ngIf="todosLosProveedores.length > 0"
+        class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 d-flex align-items-center gap-2 shadow-sm"
+        style="border-radius: 8px;">
+        <i class="bi bi-cash-stack fs-6"></i>
+        <span class="text-uppercase fw-bold" style="font-size: 0.72rem; letter-spacing: 0.5px;">Total Pendiente
+            Empresa:</span>
+        <span class="fs-6 fw-bold">{{ calcularTotalPendienteEmpresa() | currency:'USD':'symbol':'1.2-2' }}</span>
+    </div>
+</div>
+
+<!-- Barra Superior: Empresa y Fecha de Corte -->
+<div class="row mb-4 g-2 align-items-center">
+    <div class="col-auto d-flex align-items-center gap-2">
+        <label for="selectEmpresa" class="form-label mb-0 fw-bold small text-nowrap">Empresa:</label>
+        <select id="selectEmpresa" class="form-select form-select-sm" style="min-width: 200px;"
+            [(ngModel)]="empresaSeleccionada" (change)="onEmpresaChange()">
+            <option *ngFor="let emp of empresas" [value]="emp.idEmpresa">
+                {{ emp.nombre }} ({{ emp.abreviatura }})
+            </option>
+        </select>
+    </div>
+
+    <div class="col-auto d-flex align-items-center gap-2 ms-md-2">
+        <label for="fechaCorte" class="form-label mb-0 fw-bold small text-nowrap">Fecha Corte:</label>
+        <input id="fechaCorte" type="date" class="form-control form-control-sm" [(ngModel)]="fechaCorte"
+            (change)="onFechaChange()">
+    </div>
+</div>
+
+<!-- Fila de Tablas Superiores: Proveedores y Cupos (Izquierda) + Historial de Autorizaciones (Derecha) -->
+<div class="row mb-3 g-3 align-items-stretch">
+    <!-- Columna Izquierda: Tabla Maestra de Proveedores y Cupos -->
+    <div class="col-12 col-lg-7 col-xl-7">
+        <div class="card shadow-sm border-0 h-100" style="border-radius: 12px; overflow: hidden;">
+            <div
+                class="card-header bg-success text-white py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span class="fw-bold text-uppercase" style="font-size: 0.82rem;">
+                    <i class="bi bi-people-fill me-1"></i> Proveedores y Cupos
+                </span>
+                <!-- Filtro cercano de búsqueda de proveedores -->
+                <div class="d-flex align-items-center" style="max-width: 220px; width: 100%;">
+                    <input id="buscarProveedor" type="text" class="form-control form-control-sm bg-white"
+                        placeholder="Buscar proveedor..." [(ngModel)]="filtroProveedor"
+                        (input)="aplicarFiltrosProveedores()">
+                </div>
+            </div>
+
+            <div class="premium-table-card scroll-container-proveedores"
+                style="margin-bottom: 0; border-radius: 0; box-shadow: none;">
+                <table class="premium-table">
+                    <colgroup>
+                        <col style="width: 15%;">
+                        <col style="width: 47%;">
+                        <col style="width: 19%;">
+                        <col style="width: 19%;">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th>Código</th>
+                            <th>Nombre</th>
+                            <th class="text-end">Cupo</th>
+                            <th class="text-end">Pendiente</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let prov of proveedoresFiltrados" (click)="seleccionarProveedor(prov)"
+                            [class.table-active]="proveedorSeleccionado?.codigo === prov.codigo"
+                            style="cursor: pointer;">
+                            <td class="text-center fw-bold">{{ prov.codigo }}</td>
+                            <td style="max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+                                [title]="prov.nombre">{{ prov.nombre }}</td>
+                            <td class="text-end">{{ prov.cupo | currency:'USD':'symbol':'1.2-2' }}</td>
+                            <td class="text-end text-danger fw-bold">{{ prov.valor | currency:'USD':'symbol':'1.2-2' }}
+                            </td>
+                        </tr>
+                        <tr *ngIf="proveedoresFiltrados.length === 0">
+                            <td colspan="4" class="text-center text-muted py-3">
+                                No se encontraron proveedores.
+                            </td>
+                        </tr>
+                    </tbody>
+                    <tfoot *ngIf="proveedoresFiltrados.length > 0">
+                        <tr class="table-light fw-bold"
+                            style="border-top: 2px solid #dee2e6; background-color: #f8f9fa;">
+                            <td colspan="2" class="text-end text-uppercase" style="font-size: 0.75rem;">Total:</td>
+                            <td class="text-end text-dark">{{ calcularTotalCupoEmpresa() |
+                                currency:'USD':'symbol':'1.2-2' }}</td>
+                            <td class="text-end text-danger">{{ calcularTotalPendienteEmpresa() |
+                                currency:'USD':'symbol':'1.2-2' }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Columna Derecha: Historial de Autorizaciones de Pago -->
+    <div class="col-12 col-lg-5 col-xl-5">
+        <div class="card shadow-sm border-0 h-100" style="border-radius: 12px; overflow: hidden;">
+            <div
+                class="card-header bg-primary text-white py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span class="fw-bold text-uppercase" style="font-size: 0.82rem;">
+                    <i class="bi bi-clock-history me-1"></i> Historial de Autorizaciones
+                </span>
+                <!-- Filtro cercano de búsqueda de historial -->
+                <div class="d-flex align-items-center gap-1" style="max-width: 200px; width: 100%;">
+                    <input id="buscarHistorial" type="text" class="form-control form-control-sm bg-white"
+                        placeholder="Buscar..." [(ngModel)]="filtroHistorial" (input)="aplicarFiltrosHistorial()">
+                    <button type="button" class="btn btn-sm btn-light p-1 d-flex align-items-center text-primary"
+                        (click)="cargarHistorial()" title="Recargar historial">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Indicador de carga de historial -->
+            <div *ngIf="cargandoHistorial" class="text-center py-4">
+                <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                <div class="text-muted small mt-2">Cargando autorizaciones...</div>
+            </div>
+
+            <!-- Tabla de Historial -->
+            <div *ngIf="!cargandoHistorial" class="premium-table-card scroll-container-historial-tabla"
+                style="margin-bottom: 0; border-radius: 0; box-shadow: none;">
+                <table class="premium-table">
+                    <colgroup>
+                        <col style="width: 15%;">
+                        <col style="width: 15%;">
+                        <col style="width: 20%;">
+                        <col style="width: 18%;">
+                        <col style="width: 14%;">
+                        <col style="width: 18%;">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th class="text-center">Acciones</th>
+                            <th class="text-center">Número</th>
+                            <th class="text-center text-nowrap">Fecha Corte</th>
+                            <th>Cuenta</th>
+                            <th class="text-center">Estado</th>
+                            <th class="text-end">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let item of historialAutorizaciones" [class.table-light]="item.estado === 'A'">
+                            <td class="text-center">
+                                <div class="d-flex align-items-center justify-content-center gap-1">
+                                    <button type="button"
+                                        class="btn btn-sm btn-primary px-2 py-0 d-inline-flex align-items-center justify-content-center"
+                                        style="border-radius: 5px; font-size: 0.75rem; height: 24px;"
+                                        (click)="verDetallesHistorial(item)" title="Ver detalles de la autorización">
+                                        <i class="bi bi-info-circle-fill"></i>
+                                    </button>
+                                    <button *ngIf="item.estado === 'C'" type="button"
+                                        class="btn btn-sm btn-danger px-2 py-0 d-inline-flex align-items-center justify-content-center"
+                                        style="border-radius: 5px; font-size: 0.75rem; height: 24px;"
+                                        [disabled]="eliminandoAutorizacionId === item.id_fila || eliminandoAutorizacionId === item.numero"
+                                        (click)="eliminarAutorizacion(item)" title="Eliminar autorización">
+                                        <span
+                                            *ngIf="eliminandoAutorizacionId === item.id_fila || eliminandoAutorizacionId === item.numero"
+                                            class="spinner-border spinner-border-sm" role="status"></span>
+                                        <i *ngIf="eliminandoAutorizacionId !== item.id_fila && eliminandoAutorizacionId !== item.numero"
+                                            class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </td>
+                            <td class="text-center font-monospace fw-bold"
+                                [ngClass]="item.estado === 'A' ? 'text-muted text-decoration-line-through' : 'text-primary'">
+                                {{ item.numero }}
+                            </td>
+                            <td class="text-center">{{ item.fechacorte | date: 'dd/MM/yyyy' }}</td>
+                            <td style="max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+                                [title]="item.cuenta">{{ item.cuenta }}</td>
+                            <td class="text-center">
+                                <span class="badge" [ngClass]="obtenerClaseBadgeEstado(item.estado)">
+                                    {{ obtenerTextoEstado(item.estado) }}
+                                </span>
+                            </td>
+                            <td class="text-end fw-bold"
+                                [ngClass]="item.estado === 'A' ? 'text-muted' : 'text-success'">
+                                {{ (item.total || 0) | currency:'USD':'symbol':'1.2-2' }}
+                            </td>
+                        </tr>
+                        <tr *ngIf="historialAutorizaciones.length === 0">
+                            <td colspan="6" class="text-center text-muted py-3">
+                                No hay autorizaciones registradas.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Card Principal: Documentos por Aprobar / Documentos Seleccionados -->
+<div class="col-12 mb-4">
+    <div class="card shadow-sm border-0" style="border-radius: 12px; overflow: hidden;">
+        <!-- Header Unificado con Pestañas de Navegación -->
+        <div
+            class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <!-- Pestañas de Navegación -->
+            <ul class="nav nav-pills custom-nav-tabs gap-2 mb-0">
+                <li class="nav-item">
+                    <button type="button" class="nav-link d-flex align-items-center gap-2 py-1 px-3"
+                        [class.active]="vistaPrincipal === 'por_aprobar'" (click)="vistaPrincipal = 'por_aprobar'">
+                        <i class="bi bi-file-earmark-check-fill"></i>
+                        <span>Documentos por Aprobar</span>
+                        <span class="badge"
+                            [ngClass]="vistaPrincipal === 'por_aprobar' ? 'bg-white text-primary' : 'bg-primary text-white'">
+                            {{ facturasPorAprobar.length }}
+                        </span>
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button type="button" class="nav-link d-flex align-items-center gap-2 py-1 px-3"
+                        [class.active]="vistaPrincipal === 'seleccionadas'" (click)="vistaPrincipal = 'seleccionadas'">
+                        <i class="bi bi-file-earmark-check-fill me-1"></i>
+                        <span>Documentos Seleccionados</span>
+                        <span class="badge"
+                            [ngClass]="vistaPrincipal === 'seleccionadas' ? 'bg-warning text-black' : 'bg-warning text-black'">
+                            {{ contarSeleccionadas() }}
+                        </span>
+                        <span *ngIf="contarSeleccionadas() > 0" class="badge"
+                            [ngClass]="vistaPrincipal === 'seleccionadas' ? 'bg-white text-success' : 'bg-success text-white'">
+                            {{ calcularTotalSeleccionadas() | currency:'USD':'symbol':'1.2-2' }}
+                        </span>
+                    </button>
+                </li>
+            </ul>
+
+            <!-- Información Contextual a la derecha -->
+            <div>
+                <span *ngIf="vistaPrincipal === 'por_aprobar' && proveedorSeleccionado"
+                    class="badge bg-primary-subtle text-primary border border-primary-subtle fs-7 px-3 py-2">
+                    <i class="bi bi-person-badge-fill me-1"></i> Proveedor: <strong>{{ proveedorSeleccionado.nombre
+                        }}</strong> ({{ proveedorSeleccionado.codigo }})
+                </span>
+                <span *ngIf="vistaPrincipal === 'seleccionadas'"
+                    class="badge bg-success-subtle text-success border border-success-subtle fs-7 px-3 py-2">
+                    <i class="bi bi-cash-stack me-1"></i> Total a Autorizar: <strong>{{ calcularTotalSeleccionadas() |
+                        currency:'USD':'symbol':'1.2-2' }}</strong>
+                </span>
+            </div>
+        </div>
+
+        <!-- Alerts de éxito / error -->
+        <div *ngIf="mensajeExito" class="alert alert-success alert-dismissible fade show m-2 py-2 px-3 small"
+            role="alert">
+            <i class="bi bi-check-circle-fill me-1"></i> {{ mensajeExito }}
+            <button type="button" class="btn-close py-2" (click)="mensajeExito = ''" aria-label="Close"></button>
+        </div>
+        <div *ngIf="mensajeError" class="alert alert-danger alert-dismissible fade show m-2 py-2 px-3 small"
+            role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i> {{ mensajeError }}
+            <button type="button" class="btn-close py-2" (click)="mensajeError = ''" aria-label="Close"></button>
+        </div>
+
+        <!-- VISTA 1: Documentos por Aprobar del Proveedor Actual -->
+        <div *ngIf="vistaPrincipal === 'por_aprobar'">
+            <!-- Toolbar de Documentos por Aprobar -->
+            <div class="bg-light p-2 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <!-- Filtro de Búsqueda -->
+                <div style="max-width: 280px; width: 100%;">
+                    <input id="buscarNumero" type="text" class="form-control form-control-sm"
+                        placeholder="Buscar por documento, concepto..." [(ngModel)]="filtroNumero"
+                        (input)="aplicarFiltrosFacturas()">
+                </div>
+            </div>
+
+            <!-- Tabla: Por Aprobar -->
+            <div class="premium-table-card" style="margin-bottom: 0; border-radius: 0; box-shadow: none;">
+                <table class="premium-table">
+                    <colgroup>
+                        <col style="width: 10%;">
+                        <col style="width: 24%;">
+                        <col style="width: 6%;">
+                        <col style="width: 5%;">
+                        <col style="width: 8%;">
+                        <col style="width: 8%;">
+                        <col style="width: 9%;">
+                        <col style="width: 6%;">
+                        <col style="width: 5%;">
+                        <col style="width: 5%;">
+                        <col style="width: 14%;">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th>Documento</th>
+                            <th>Concepto</th>
+                            <th>Tipo</th>
+                            <th>Cuota</th>
+                            <th>F. Emi</th>
+                            <th>F. Venc</th>
+                            <th class="text-end">S. Neto</th>
+                            <th class="text-center">D. Vencidos</th>
+                            <th class="text-center">AB</th>
+                            <th class="text-center">CA</th>
+                            <th class="text-end">Valor</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let factura of facturasPorAprobar | paginate: { itemsPerPage: itemsPorPaginaPorAprobar, currentPage: paginaActualPorAprobar, id: 'facts_aprobar' }; trackBy: trackByFactura"
+                            [class.table-success]="factura.selectedAB || factura.selectedCA">
+                            <td class="text-center fw-bold">{{ factura.documento }}</td>
+                            <td style="max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+                                [title]="factura.concepto">
+                                {{ factura.concepto }}
+                            </td>
+                            <td class="text-center">{{ factura.tipo }}</td>
+                            <td class="text-center">{{ factura.cuota }}</td>
+                            <td class="text-center">{{ factura.emision | date: 'dd/MM/yyyy' }}</td>
+                            <td class="text-center">{{ factura.vencimiento | date: 'dd/MM/yyyy' }}</td>
+                            <td class="text-end">{{ factura.neto | currency:'USD':'symbol':'1.2-2' }}</td>
+                            <td class="text-center">
+                                <span class="badge"
+                                    [ngClass]="factura.dias_vencidos > 0 ? 'bg-danger' : 'bg-secondary'">
+                                    {{ factura.dias_vencidos }}
+                                </span>
+                            </td>
+                            <td class="text-center">
+                                <input type="checkbox" class="form-check-input" [(ngModel)]="factura.selectedAB"
+                                    (change)="onCheckboxChange(factura, 'AB')" title="Marcar Abono (AB)">
+                            </td>
+                            <td class="text-center">
+                                <input type="checkbox" class="form-check-input" [(ngModel)]="factura.selectedCA"
+                                    (change)="onCheckboxChange(factura, 'CA')" title="Marcar Cancelación Total (CA)">
+                            </td>
+                            <td class="text-end">
+                                <!-- Si seleccionó Abonar (AB): Permite ingresar el monto a abonar -->
+                                <div *ngIf="factura.selectedAB"
+                                    class="input-group input-group-sm d-inline-flex justify-content-end" style="width: 105px;">
+                                    <span class="input-group-text px-1 py-0 bg-light text-primary border-primary border-end-0 fw-bold"
+                                        style="font-size: 0.75rem;">$</span>
+                                    <input type="number"
+                                        class="form-control form-control-sm text-end fw-bold text-primary border-primary ps-1 pe-1"
+                                        style="font-size: 0.8rem; padding-top: 2px; padding-bottom: 2px;"
+                                        [(ngModel)]="factura.valor" [max]="factura.neto" [min]="0.01" step="0.01"
+                                        (input)="onValorAbonoChange(factura)" placeholder="0.00"
+                                        title="Ingrese el monto a abonar (Máx: {{ factura.neto | currency:'USD' }})">
+                                </div>
+                                <!-- Si seleccionó Cancelar (CA): Muestra lo que falta del saldo que se va a cancelar -->
+                                <span *ngIf="factura.selectedCA" class="fw-bold text-success fs-7"
+                                    title="Cancelación total del saldo neto pendiente">
+                                    {{ factura.valor | currency:'USD':'symbol':'1.2-2' }}
+                                </span>
+                                <!-- Si no ha seleccionado ninguna casilla: Muestra el saldo neto -->
+                                <span *ngIf="!factura.selectedAB && !factura.selectedCA" class="text-muted small"
+                                    title="Saldo neto del documento">
+                                    {{ (factura.neto || factura.valor || 0) | currency:'USD':'symbol':'1.2-2' }}
+                                </span>
+                            </td>
+                        </tr>
+                        <tr *ngIf="facturasPorAprobar.length === 0">
+                            <td colspan="11" class="text-center text-muted py-3">
+                                {{ proveedorSeleccionado ? 'No hay documentos por aprobar para este proveedor.' :
+                                'Seleccione un proveedor en la tabla superior para ver sus autorizaciones.' }}
+                            </td>
+                        </tr>
+                    </tbody>
+                    <tfoot *ngIf="facturasPorAprobar.length > 0">
+                        <tr>
+                            <td colspan="11" class="text-center">
+                                <pagination-controls id="facts_aprobar" (pageChange)="paginaActualPorAprobar = $event"
+                                    [autoHide]="true" [maxSize]="5" previousLabel="«" nextLabel="»">
+                                </pagination-controls>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <!-- VISTA 2: Documentos Seleccionados para Autorización (Multiproveedor) -->
+        <div *ngIf="vistaPrincipal === 'seleccionadas'">
+            <!-- Toolbar de Seleccionadas con Buscador, Limpiar y Generar Orden -->
+            <div class="bg-light p-2 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="d-flex align-items-center flex-wrap gap-2">
+                    <!-- Filtro de Búsqueda en seleccionadas -->
+                    <div style="max-width: 280px;">
+                        <input id="buscarSeleccionadas" type="text" class="form-control form-control-sm"
+                            placeholder="Buscar proveedor, documento..." [(ngModel)]="filtroSeleccionadas">
+                    </div>
+                    <button *ngIf="contarSeleccionadas() > 0" type="button"
+                        class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1"
+                        (click)="limpiarTodasSeleccionadas()" title="Limpiar todas los documentos seleccionados">
+                        <i class="bi bi-trash3"></i> Limpiar Selección
+                    </button>
+                </div>
+
+                <!-- Botón Generar Orden -->
+                <button type="button"
+                    class="btn btn-success btn-sm d-flex align-items-center gap-2 shadow-sm fw-bold px-4 py-2"
+                    style="border-radius: 8px; font-size: 0.9rem;"
+                    [disabled]="contarSeleccionadas() === 0 || generandoAutorizacion" (click)="generarAutorizacion()"
+                    title="Generar autorización para todas las documentos seleccionadas">
+                    <i class="bi bi-check2-all fs-5"></i>
+                    <span *ngIf="!generandoAutorizacion">
+                        Generar Orden
+                    </span>
+                    <span *ngIf="generandoAutorizacion">Generando Autorización...</span>
+                </button>
+            </div>
+
+            <!-- Tabla: Seleccionadas -->
+            <div class="premium-table-card scroll-container-seleccionadas"
+                style="margin-bottom: 0; border-radius: 0; box-shadow: none;">
+                <table class="premium-table">
+                    <colgroup>
+                        <col style="width: 8%;">
+                        <col style="width: 18%;">
+                        <col style="width: 9%;">
+                        <col style="width: 17%;">
+                        <col style="width: 7%;">
+                        <col style="width: 7%;">
+                        <col style="width: 8%;">
+                        <col style="width: 6%;">
+                        <col style="width: 4%;">
+                        <col style="width: 4%;">
+                        <col style="width: 9%;">
+                        <col style="width: 3%;">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th>Proveedor</th>
+                            <th>Nombre</th>
+                            <th>Documento</th>
+                            <th>Concepto</th>
+                            <th>F. Emi</th>
+                            <th>F. Venc</th>
+                            <th class="text-end">S. Neto</th>
+                            <th class="text-center">D. Vencidos</th>
+                            <th class="text-center">AB</th>
+                            <th class="text-center">CA</th>
+                            <th class="text-end">Valor</th>
+                            <th class="text-center"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let factura of facturasSeleccionadasFiltradas | paginate: { itemsPerPage: itemsPorPaginaSeleccionadas, currentPage: paginaActualSeleccionadas, id: 'facts_seleccionadas' }; trackBy: trackByFactura"
+                            class="table-success">
+                            <td class="text-center fw-bold text-primary">{{ factura.codigo }}</td>
+                            <td style="max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+                                [title]="factura.nombre_proveedor">
+                                {{ factura.nombre_proveedor }}
+                            </td>
+                            <td class="text-center fw-bold">{{ factura.documento }}</td>
+                            <td style="max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+                                [title]="factura.concepto">
+                                {{ factura.concepto }}
+                            </td>
+                            <td class="text-center">{{ factura.emision | date: 'dd/MM/yyyy' }}</td>
+                            <td class="text-center">{{ factura.vencimiento | date: 'dd/MM/yyyy' }}</td>
+                            <td class="text-end">{{ factura.neto | currency:'USD':'symbol':'1.2-2' }}</td>
+                            <td class="text-center">
+                                <span class="badge"
+                                    [ngClass]="factura.dias_vencidos > 0 ? 'bg-danger' : 'bg-secondary'">
+                                    {{ factura.dias_vencidos }}
+                                </span>
+                            </td>
+                            <td class="text-center">
+                                <input type="checkbox" class="form-check-input" [(ngModel)]="factura.selectedAB"
+                                    (change)="onCheckboxChange(factura, 'AB')" title="Marcar Abono (AB)">
+                            </td>
+                            <td class="text-center">
+                                <input type="checkbox" class="form-check-input" [(ngModel)]="factura.selectedCA"
+                                    (change)="onCheckboxChange(factura, 'CA')" title="Marcar Cancelación Total (CA)">
+                            </td>
+                            <td class="text-end">
+                                <!-- Si seleccionó Abonar (AB): Permite ingresar el monto a abonar -->
+                                <div *ngIf="factura.selectedAB"
+                                    class="input-group input-group-sm d-inline-flex justify-content-end" style="width: 105px;">
+                                    <span class="input-group-text px-1 py-0 bg-light text-primary border-primary border-end-0 fw-bold"
+                                        style="font-size: 0.75rem;">$</span>
+                                    <input type="number"
+                                        class="form-control form-control-sm text-end fw-bold text-primary border-primary ps-1 pe-1"
+                                        style="font-size: 0.8rem; padding-top: 2px; padding-bottom: 2px;"
+                                        [(ngModel)]="factura.valor" [max]="factura.neto" [min]="0.01" step="0.01"
+                                        (input)="onValorAbonoChange(factura)" placeholder="0.00"
+                                        title="Ingrese el monto a abonar (Máx: {{ factura.neto | currency:'USD' }})">
+                                </div>
+                                <!-- Si seleccionó Cancelar (CA): Muestra el monto total neto -->
+                                <span *ngIf="factura.selectedCA" class="fw-bold text-success fs-7"
+                                    title="Cancelación total del saldo neto">
+                                    {{ factura.valor | currency:'USD':'symbol':'1.2-2' }}
+                                </span>
+                                <!-- Si no ha seleccionado ninguna casilla -->
+                                <span *ngIf="!factura.selectedAB && !factura.selectedCA" class="text-muted small">
+                                    {{ (factura.neto || factura.valor || 0) | currency:'USD':'symbol':'1.2-2' }}
+                                </span>
+                            </td>
+                            <td class="text-center">
+                                <button type="button" class="btn btn-link text-danger p-0 border-0"
+                                    (click)="deseleccionarFactura(factura)" title="Quitar de seleccionadas">
+                                    <i class="bi bi-x-circle-fill fs-6"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        <tr *ngIf="facturasSeleccionadasFiltradas.length === 0">
+                            <td colspan="12" class="text-center text-muted py-4">
+                                <i class="bi bi-info-circle me-1"></i>
+                                {{ facturasSeleccionadas.length === 0 ? 'No hay facturas seleccionadas. Marque las
+                                casillas AB o CA de cualquier proveedor para agregarlas a esta lista.' : 'No se
+                                encontraron facturas seleccionadas con el filtro aplicado.' }}
+                            </td>
+                        </tr>
+                    </tbody>
+                    <tfoot *ngIf="facturasSeleccionadasFiltradas.length > 0">
+                        <tr>
+                            <td colspan="12" class="text-center">
+                                <pagination-controls id="facts_seleccionadas"
+                                    (pageChange)="paginaActualSeleccionadas = $event" [autoHide]="true" [maxSize]="5"
+                                    previousLabel="«" nextLabel="»">
+                                </pagination-controls>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- Modal de Detalles de Autorización de Pago -->
+<div class="modal fade" tabindex="-1" aria-labelledby="historialModalLabel" #historialModal>
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 12px; overflow: hidden;">
+
+            <!-- Modal Header -->
+            <div class="modal-header bg-primary text-white py-2 px-3">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-file-earmark-check-fill fs-5"></i>
+                    <h6 class="modal-title font-monospace mb-0" id="historialModalLabel" style="font-size: 0.95rem;">
+                        Detalles de Autorización #{{ autorizacionSeleccionada?.numero }}
+                    </h6>
+                </div>
+
+                <button type="button" class="btn-close btn-close-white" aria-label="Cerrar"
+                    (click)="cerrarModalHistorial()"></button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="modal-body bg-light py-2 px-3">
+
+                <!-- Detalles de Autorización (ERP_Cxp_AutorizaPagos_Det vinculados por Numero) -->
+                <div>
+                    <!-- Tarjeta: Resumen de Cabecera y Botón Agregar -->
+                    <div class="card mb-3 border-primary-subtle shadow-sm" *ngIf="autorizacionSeleccionada">
+                        <div class="card-body bg-white py-2 px-3">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <div class="row g-2 align-items-center flex-grow-1" style="font-size: 0.85rem;">
+                                    <div class="col-md-2 col-sm-4">
+                                        <span class="text-muted">Nro. Autorización:</span>
+                                        <span class="badge bg-primary ms-1 font-monospace fs-7">{{
+                                            autorizacionSeleccionada.numero }}</span>
+                                    </div>
+                                    <div class="col-md-2 col-sm-4">
+                                        <span class="text-muted">Fecha Corte:</span>
+                                        <strong class="ms-1">{{ autorizacionSeleccionada.fechacorte | date: 'dd/MM/yyyy'
+                                            }}</strong>
+                                    </div>
+                                    <div class="col-md-3 col-sm-4">
+                                        <span class="text-muted">Cuenta:</span>
+                                        <strong class="ms-1">{{ autorizacionSeleccionada.cuenta }}</strong>
+                                    </div>
+                                    <div class="col-md-2 col-sm-4">
+                                        <span class="text-muted">Estado:</span>
+                                        <span class="badge ms-1"
+                                            [ngClass]="obtenerClaseBadgeEstado(autorizacionSeleccionada.estado)">
+                                            {{ obtenerTextoEstado(autorizacionSeleccionada.estado) }}
+                                        </span>
+                                    </div>
+                                    <div class="col-md-3 col-sm-8">
+                                        <span class="text-muted">Total a Pagar:</span>
+                                        <span
+                                            class="badge bg-success-subtle text-success border border-success-subtle fs-7 ms-1 fw-bold">
+                                            {{ calcularTotalDetallesAutorizacion() | currency:'USD':'symbol':'1.2-2' }}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- Botón para Exportar PDF y Alternar Agregar Registros -->
+                                <div class="d-flex align-items-center gap-2">
+                                    <button *ngIf="modoDetalles === 'ver'" type="button"
+                                        class="btn btn-danger btn-sm d-inline-flex align-items-center gap-1 shadow-sm px-3"
+                                        style="border-radius: 8px; font-weight: 600;" (click)="exportToPDF()"
+                                        title="Exportar a PDF"
+                                        [disabled]="cargandoDetalles || !detallesAutorizacion || detallesAutorizacion.length === 0">
+                                        <i class="bi bi-file-earmark-pdf-fill"></i>
+                                    </button>
+                                    <button *ngIf="modoDetalles === 'ver'" type="button"
+                                        class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 shadow-sm px-3"
+                                        style="border-radius: 8px; font-weight: 600;" (click)="abrirAgregarRegistros()"
+                                        title="Agregar más facturas o registros a esta autorización">
+                                        <i class="bi bi-plus-circle-fill"></i>
+                                    </button>
+                                    <button *ngIf="modoDetalles === 'agregar'" type="button"
+                                        class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1 px-3"
+                                        style="border-radius: 8px; font-weight: 600;"
+                                        (click)="volverDeAgregarRegistros()" title="Volver a la tabla de detalles">
+                                        <i class="bi bi-arrow-left"></i>
+                                        <span>Volver a Detalles</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Mensajes de éxito / error -->
+                    <div *ngIf="mensajeDetalleExito"
+                        class="alert alert-success alert-dismissible fade show d-flex align-items-center justify-content-between py-2 px-3 small mb-3 shadow-sm rounded-3 border-0 bg-success-subtle text-success-emphasis"
+                        role="alert">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi bi-check-circle-fill fs-5 text-success"></i>
+                            <div>{{ mensajeDetalleExito }}</div>
+                        </div>
+                        <button type="button" class="btn-close py-2" (click)="mensajeDetalleExito = ''"
+                            aria-label="Close"></button>
+                    </div>
+                    <div *ngIf="mensajeDetalleError"
+                        class="alert alert-danger alert-dismissible fade show d-flex align-items-center justify-content-between py-2 px-3 small mb-3 shadow-sm rounded-3 border-0 bg-danger-subtle text-danger-emphasis"
+                        role="alert">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi bi-exclamation-triangle-fill fs-5 text-danger"></i>
+                            <div>{{ mensajeDetalleError }}</div>
+                        </div>
+                        <button type="button" class="btn-close py-2" (click)="mensajeDetalleError = ''"
+                            aria-label="Close"></button>
+                    </div>
+
+                    <!-- MODO 1: VER Y EDITAR DETALLES EXISTENTES -->
+                    <div *ngIf="modoDetalles === 'ver'">
+                        <!-- Indicador de Carga de Detalles -->
+                        <div *ngIf="cargandoDetalles" class="text-center py-5">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Cargando...</span>
+                            </div>
+                            <div class="text-muted small mt-2">Cargando detalles de la autorización...</div>
+                        </div>
+
+                        <!-- Tabla de Detalles (autpagosdet vinculados por Numero) con Scroll -->
+                        <div *ngIf="!cargandoDetalles" class="premium-table-card scroll-container-historial shadow-sm"
+                            style="margin-bottom: 0;">
+                            <table class="premium-table">
+                                <colgroup>
+                                    <col style="width: 7%;">
+                                    <col style="width: 10%;">
+                                    <col style="width: 10%;">
+                                    <col style="width: 5%;">
+                                    <col style="width: 18%;">
+                                    <col style="width: 4%;">
+                                    <col style="width: 7%;">
+                                    <col style="width: 7%;">
+                                    <col style="width: 7%;">
+                                    <col style="width: 5%;">
+                                    <col style="width: 5%;">
+                                    <col style="width: 5%;">
+                                    <col style="width: 9%;">
+                                    <col style="width: 11%;">
+                                </colgroup>
+                                <thead>
+                                    <tr>
+                                        <th class="text-center">Proveedor</th>
+                                        <th class="text-center">Nombre</th>
+                                        <th>Documento</th>
+                                        <th class="text-center">Tipo</th>
+                                        <th>Concepto</th>
+                                        <th class="text-center">Cuota</th>
+                                        <th class="text-center">F. Emi</th>
+                                        <th class="text-center">F. Venc</th>
+                                        <th class="text-end">S. Neto</th>
+                                        <th class="text-center">D. Venc</th>
+                                        <th class="text-center">AB</th>
+                                        <th class="text-center">CA</th>
+                                        <th class="text-end">Valor</th>
+                                        <th class="text-center">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr *ngFor="let det of detallesAutorizacion"
+                                        [class.table-warning]="editandoDetalleId === det.id_fila">
+                                        <td class="text-center font-monospace fw-bold text-secondary">{{ det.codigo }}
+                                        </td>
+                                        <td style="max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+                                            [title]="det.nombre">
+                                            {{ det.nombre}}
+                                        </td>
+                                        <td class="text-center fw-bold">{{ det.documento }}</td>
+                                        <td class="text-center">{{ det.tipo }}</td>
+                                        <td style="max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+                                            [title]="det.concepto">
+                                            {{ det.concepto }}
+                                        </td>
+                                        <td class="text-center">{{ det.cuota }}</td>
+                                        <td class="text-center">{{ det.emision | date: 'dd/MM/yyyy' }}</td>
+                                        <td class="text-center">{{ det.vencimiento | date: 'dd/MM/yyyy' }}</td>
+                                        <td class="text-end">{{ det.SaldoNeto | currency:'USD':'symbol':'1.2-2' }}</td>
+                                        <td class="text-center">
+                                            <span class="badge"
+                                                [ngClass]="det.dias_vencidos > 0 ? 'bg-danger' : 'bg-secondary'">
+                                                {{ det.dias_vencidos }}
+                                            </span>
+                                        </td>
+
+                                        <!-- AB Checkbox -->
+                                        <td class="text-center">
+                                            <input *ngIf="editandoDetalleId === det.id_fila && detalleEnEdicion"
+                                                type="checkbox" class="form-check-input"
+                                                [(ngModel)]="detalleEnEdicion.AB"
+                                                (change)="onDetalleCheckboxChange('AB')">
+                                            <input *ngIf="editandoDetalleId !== det.id_fila" type="checkbox"
+                                                class="form-check-input" [checked]="det.AB == 1" disabled>
+                                        </td>
+
+                                        <!-- CA Checkbox -->
+                                        <td class="text-center">
+                                            <input *ngIf="editandoDetalleId === det.id_fila && detalleEnEdicion"
+                                                type="checkbox" class="form-check-input"
+                                                [(ngModel)]="detalleEnEdicion.CA"
+                                                (change)="onDetalleCheckboxChange('CA')">
+                                            <input *ngIf="editandoDetalleId !== det.id_fila" type="checkbox"
+                                                class="form-check-input" [checked]="det.CA == 1" disabled>
+                                        </td>
+
+                                        <!-- Valor -->
+                                        <td class="text-end">
+                                            <div *ngIf="editandoDetalleId === det.id_fila && detalleEnEdicion">
+                                                <!-- Si seleccionó Abonar (AB): Permite ingresar el monto a abonar (menor al neto) -->
+                                                <div *ngIf="detalleEnEdicion.AB"
+                                                    class="input-group input-group-sm d-inline-flex justify-content-end" style="width: 105px;">
+                                                    <span class="input-group-text px-1 py-0 bg-light text-primary border-primary border-end-0 fw-bold"
+                                                        style="font-size: 0.75rem;">$</span>
+                                                    <input type="number" step="0.01" min="0.01"
+                                                        [max]="detalleEnEdicion.neto || 999999999"
+                                                        class="form-control form-control-sm text-end fw-bold text-primary border-primary ps-1 pe-1"
+                                                        style="font-size: 0.8rem; padding-top: 2px; padding-bottom: 2px;"
+                                                        [(ngModel)]="detalleEnEdicion.valor"
+                                                        (input)="onValorAbonoDetalleChange()" placeholder="0.00"
+                                                        title="Ingrese el monto a abonar (Máx: {{ detalleEnEdicion.neto | currency:'USD' }})">
+                                                </div>
+                                                <!-- Si seleccionó Cancelar (CA): No editable, muestra el valor completo -->
+                                                <span *ngIf="detalleEnEdicion.CA" class="fw-bold text-success fs-7"
+                                                    title="Cancelación total del saldo (no editable)">
+                                                    {{ detalleEnEdicion.valor | currency:'USD':'symbol':'1.2-2' }}
+                                                </span>
+                                            </div>
+                                            <span *ngIf="editandoDetalleId !== det.id_fila"
+                                                class="fw-bold text-success">
+                                                {{ det.valor | currency:'USD':'symbol':'1.2-2' }}
+                                            </span>
+                                        </td>
+
+                                        <!-- Acciones -->
+                                        <td class="text-center">
+                                            <div *ngIf="editandoDetalleId !== det.id_fila && puedeEditarDetalle(det)"
+                                                class="d-flex align-items-center justify-content-center gap-1">
+                                                <button type="button"
+                                                    class="btn btn-outline-primary btn-sm px-2 py-1 d-inline-flex align-items-center gap-1"
+                                                    style="border-radius: 6px; font-size: 0.78rem;"
+                                                    [disabled]="eliminandoDetalleId === det.id_fila"
+                                                    (click)="iniciarEdicionDetalle(det)" title="Editar registro">
+                                                    <i class="bi bi-pencil-square"></i>
+                                                </button>
+                                                <button type="button"
+                                                    class="btn btn-outline-danger btn-sm px-2 py-1 d-inline-flex align-items-center gap-1"
+                                                    style="border-radius: 6px; font-size: 0.78rem;"
+                                                    [disabled]="eliminandoDetalleId === det.id_fila"
+                                                    (click)="eliminarDetalle(det)" title="Eliminar registro">
+                                                    <span *ngIf="eliminandoDetalleId === det.id_fila"
+                                                        class="spinner-border spinner-border-sm" role="status"></span>
+                                                    <i *ngIf="eliminandoDetalleId !== det.id_fila"
+                                                        class="bi bi-trash"></i>
+                                                </button>
+                                            </div>
+                                            <div *ngIf="editandoDetalleId === det.id_fila"
+                                                class="d-flex align-items-center justify-content-center gap-1">
+                                                <button type="button"
+                                                    class="btn btn-success btn-sm px-2 py-1 d-inline-flex align-items-center"
+                                                    style="border-radius: 6px; font-size: 0.78rem;"
+                                                    [disabled]="guardandoDetalle" (click)="guardarEdicionDetalle(det)"
+                                                    title="Guardar cambios">
+                                                    <span *ngIf="guardandoDetalle"
+                                                        class="spinner-border spinner-border-sm" role="status"></span>
+                                                    <i *ngIf="!guardandoDetalle" class="bi bi-check-lg"></i>
+                                                </button>
+                                                <button type="button"
+                                                    class="btn btn-secondary btn-sm px-2 py-1 d-inline-flex align-items-center"
+                                                    style="border-radius: 6px; font-size: 0.78rem;"
+                                                    [disabled]="guardandoDetalle" (click)="cancelarEdicionDetalle()"
+                                                    title="Cancelar edición">
+                                                    <i class="bi bi-x-lg"></i>
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr *ngIf="detallesAutorizacion.length === 0">
+                                        <td colspan="14" class="text-center text-muted py-4">
+                                            No se encontraron detalles para la autorización seleccionada.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                                <tfoot *ngIf="detallesAutorizacion.length > 0">
+                                    <tr class="table-light fw-bold border-top">
+                                        <td colspan="8" class="text-end text-muted py-2">Total Orden:</td>
+                                        <td class="text-end text-dark py-2">
+                                            {{ calcularTotalSaldoNetoDetalles() | currency:'USD':'symbol':'1.2-2' }}
+                                        </td>
+                                        <td colspan="3" class="text-end text-muted py-2">Total a Pagar:</td>
+                                        <td class="text-end text-success fw-bold py-2 fs-7">
+                                            {{ calcularTotalDetallesAutorizacion() | currency:'USD':'symbol':'1.2-2' }}
+                                        </td>
+                                        <td></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- MODO 2: AGREGAR MÁS REGISTROS A LA AUTORIZACIÓN -->
+                    <div *ngIf="modoDetalles === 'agregar'">
+                        <!-- 1. TABLA DE PROVEEDORES Y CUPOS -->
+                        <div class="card shadow-sm border-0 mb-3" style="border-radius: 10px; overflow: hidden;">
+                            <div
+                                class="card-header bg-success text-white py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <span class="fw-bold text-uppercase" style="font-size: 0.82rem;">
+                                    <i class="bi bi-people-fill me-1"></i> 1. Seleccionar Proveedor
+                                </span>
+                                <!-- Filtro de búsqueda de proveedores -->
+                                <div class="d-flex align-items-center" style="max-width: 260px; width: 100%;">
+                                    <input type="text" class="form-control form-control-sm bg-white"
+                                        placeholder="Buscar por código o nombre..."
+                                        [(ngModel)]="filtroProveedorParaAgregar">
+                                </div>
+                            </div>
+
+                            <div class="premium-table-card scroll-container-proveedores-modal"
+                                style="margin-bottom: 0; border-radius: 0; box-shadow: none;">
+                                <table class="premium-table">
+                                    <colgroup>
+                                        <col style="width: 15%;">
+                                        <col style="width: 47%;">
+                                        <col style="width: 19%;">
+                                        <col style="width: 19%;">
+                                    </colgroup>
+                                    <thead>
+                                        <tr>
+                                            <th>Código</th>
+                                            <th>Nombre</th>
+                                            <th class="text-end">Cupo</th>
+                                            <th class="text-end">Pendiente</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr *ngFor="let prov of proveedoresFiltradosParaAgregar"
+                                            (click)="seleccionarProveedorParaAgregar(prov)"
+                                            [class.table-active]="proveedorParaAgregar === prov.codigo"
+                                            style="cursor: pointer;">
+                                            <td class="text-center fw-bold">{{ prov.codigo }}</td>
+                                            <td>{{ prov.nombre }}</td>
+                                            <td class="text-end">{{ prov.cupo | currency:'USD':'symbol':'1.2-2' }}</td>
+                                            <td class="text-end text-danger fw-bold">{{ prov.valor |
+                                                currency:'USD':'symbol':'1.2-2' }}</td>
+                                        </tr>
+                                        <tr *ngIf="proveedoresFiltradosParaAgregar.length === 0">
+                                            <td colspan="4" class="text-center text-muted py-3">
+                                                No se encontraron proveedores.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- 2. TABLA DE DOCUMENTOS POR APROBAR DEL PROVEEDOR SELECCIONADO -->
+                        <div class="card shadow-sm border-0" style="border-radius: 10px; overflow: hidden;">
+                            <div
+                                class="card-header bg-primary text-white py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="fw-bold text-uppercase" style="font-size: 0.82rem;">
+                                        <i class="bi bi-file-earmark-check-fill"></i> 2. Documentos por Aprobar
+                                    </span>
+                                    <span *ngIf="proveedorParaAgregarSeleccionado" class="badge bg-light text-primary">
+                                        {{ proveedorParaAgregarSeleccionado.nombre }} ({{
+                                        proveedorParaAgregarSeleccionado.codigo }})
+                                    </span>
+                                </div>
+
+                                <!-- Botón Guardar y Agregar -->
+                                <button type="button"
+                                    class="btn btn-light btn-sm d-flex align-items-center gap-2 px-3 shadow-sm fw-bold text-success"
+                                    [disabled]="contarSeleccionadasParaAgregar() === 0 || guardandoNuevosDetalles"
+                                    (click)="guardarNuevosDetalles()">
+                                    <span *ngIf="guardandoNuevosDetalles" class="spinner-border spinner-border-sm"
+                                        role="status"></span>
+                                    <i *ngIf="!guardandoNuevosDetalles" class="bi bi-check2-circle fs-6"></i>
+                                    <span>Agregar ({{ contarSeleccionadasParaAgregar() }})</span>
+                                    <span *ngIf="contarSeleccionadasParaAgregar() > 0"
+                                        class="badge bg-success text-white">
+                                        {{ calcularTotalSeleccionadasParaAgregar() | currency:'USD':'symbol':'1.2-2' }}
+                                    </span>
+                                </button>
+                            </div>
+
+                            <!-- Barra de Filtro de Documentos -->
+                            <div
+                                class="bg-light p-2 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <div style="max-width: 280px; width: 100%;">
+                                    <input type="text" class="form-control form-control-sm"
+                                        placeholder="Buscar por documento o concepto..."
+                                        [(ngModel)]="filtroPendientesParaAgregar">
+                                </div>
+                            </div>
+
+                            <!-- Indicador de carga de pendientes -->
+                            <div *ngIf="cargandoPendientesParaAgregar" class="text-center py-5">
+                                <div class="spinner-border text-primary" role="status"></div>
+                                <div class="text-muted small mt-2">Cargando documentos por aprobar del proveedor...
+                                </div>
+                            </div>
+
+                            <!-- Tabla de documentos pendientes para agregar -->
+                            <div *ngIf="!cargandoPendientesParaAgregar"
+                                class="premium-table-card scroll-container-historial"
+                                style="margin-bottom: 0; border-radius: 0; box-shadow: none;">
+                                <table class="premium-table">
+                                    <colgroup>
+                                        <col style="width: 5%;">
+                                        <col style="width: 5%;">
+                                        <col style="width: 12%;">
+                                        <col style="width: 6%;">
+                                        <col style="width: 22%;">
+                                        <col style="width: 5%;">
+                                        <col style="width: 8%;">
+                                        <col style="width: 8%;">
+                                        <col style="width: 9%;">
+                                        <col style="width: 6%;">
+                                        <col style="width: 14%;">
+                                    </colgroup>
+                                    <thead>
+                                        <tr>
+                                            <th>Documento</th>
+                                            <th class="text-center">Tipo</th>
+                                            <th>Concepto</th>
+                                            <th class="text-center">Cuota</th>
+                                            <th class="text-center">F. Emi</th>
+                                            <th class="text-center">F. Venc</th>
+                                            <th class="text-end">S. Neto</th>
+                                            <th class="text-center">D. Venc</th>
+                                            <th class="text-center">AB</th>
+                                            <th class="text-center">CA</th>
+                                            <th class="text-end">Valor</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr *ngFor="let fac of facturasPendientesFiltradasParaAgregar; trackBy: trackByFactura"
+                                            [class.table-success]="fac.selectedAB || fac.selectedCA">
+                                            <td class="text-center fw-bold">{{ fac.documento }}</td>
+                                            <td class="text-center">{{ fac.tipo }}</td>
+                                            <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+                                                [title]="fac.concepto">
+                                                {{ fac.concepto }}
+                                            </td>
+                                            <td class="text-center">{{ fac.cuota }}</td>
+                                            <td class="text-center">{{ fac.emision | date: 'dd/MM/yyyy' }}</td>
+                                            <td class="text-center">{{ fac.vencimiento | date: 'dd/MM/yyyy' }}</td>
+                                            <td class="text-end">{{ fac.neto | currency:'USD':'symbol':'1.2-2' }}</td>
+                                            <td class="text-center">
+                                                <span class="badge"
+                                                    [ngClass]="fac.dias_vencidos > 0 ? 'bg-danger' : 'bg-secondary'">
+                                                    {{ fac.dias_vencidos }}
+                                                </span>
+                                            </td>
+                                            <td class="text-center">
+                                                <input type="checkbox" class="form-check-input"
+                                                    [(ngModel)]="fac.selectedAB"
+                                                    (change)="onCheckboxChangeAgregar(fac, 'AB')">
+                                            </td>
+                                            <td class="text-center">
+                                                <input type="checkbox" class="form-check-input"
+                                                    [(ngModel)]="fac.selectedCA"
+                                                    (change)="onCheckboxChangeAgregar(fac, 'CA')">
+                                            </td>
+                                            <td class="text-end">
+                                                <div *ngIf="fac.selectedAB"
+                                                    class="input-group input-group-sm d-inline-flex justify-content-end" style="width: 105px;">
+                                                    <span class="input-group-text px-1 py-0 bg-light text-primary border-primary border-end-0 fw-bold"
+                                                        style="font-size: 0.75rem;">$</span>
+                                                    <input type="number" step="0.01" min="0" [max]="fac.neto"
+                                                        class="form-control form-control-sm text-end fw-bold text-primary border-primary ps-1 pe-1"
+                                                        style="font-size: 0.8rem; padding-top: 2px; padding-bottom: 2px;"
+                                                        [(ngModel)]="fac.valor" (input)="onValorAbonoChangeAgregar(fac)"
+                                                        placeholder="0.00">
+                                                </div>
+                                                <span *ngIf="fac.selectedCA" class="fw-bold text-success">
+                                                    {{ fac.valor | currency:'USD':'symbol':'1.2-2' }}
+                                                </span>
+                                                <span *ngIf="!fac.selectedAB && !fac.selectedCA" class="text-muted">
+                                                    -
+                                                </span>
+                                            </td>
+                                        </tr>
+                                        <tr *ngIf="facturasPendientesFiltradasParaAgregar.length === 0">
+                                            <td colspan="11" class="text-center text-muted py-4">
+                                                No hay documentos pendientes disponibles para este proveedor.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="modal-footer bg-light py-2">
+                <button type="button" class="btn btn-secondary btn-sm" (click)="cerrarModalHistorial()">
+                    <i class="bi bi-x-lg me-1"></i> Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,82 @@
+.inventario-container {
+  background-color: #f8fafc;
+  min-height: calc(100vh - 120px);
+  border-radius: 8px;
+}
+
+.stat-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
+}
+
+.stat-icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.table th {
+  font-weight: 600;
+  vertical-align: middle;
+  letter-spacing: 0.3px;
+}
+
+.table tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+.table tbody tr:hover {
+  background-color: #f1f5f9;
+}
+
+.badge {
+  font-weight: 500;
+  letter-spacing: 0.2px;
+}
+
+.my-pagination ::ng-deep .ngx-pagination {
+  margin-bottom: 0;
+  padding-left: 0;
+}
+
+.my-pagination ::ng-deep .ngx-pagination .current {
+  background: #0b4c8c !important;
+  border-radius: 4px;
+}
+
+.my-pagination ::ng-deep .ngx-pagination a:hover {
+  background: #e2e8f0;
+  border-radius: 4px;
+}
+
+.modal-header {
+  border-bottom: none;
+}
+
+.modal-footer {
+  border-top: 1px solid #e2e8f0;
+}
+
+.form-label {
+  color: #334155;
+}
+
+.form-control:focus, .form-select:focus {
+  border-color: #0b4c8c;
+  box-shadow: 0 0 0 0.2rem rgba(11, 76, 140, 0.15);
+}
+
+/* Ensure modal is always placed in front of backdrop and clickable */
+.modal {
+  z-index: 1065 !important;
+}
+
+::ng-deep .modal-backdrop {
+  z-index: 1055 !important;
+}

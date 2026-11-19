@@ -41,12 +41,13 @@ export class ApiService {
     return this.http.get(url);
   }
 
-  getPagosTransacciones(empresaId?: number, fechaInicio?: string, fechaFin?: string, banco?: string): Observable<any> {
+  getPagosTransacciones(empresaId?: number, fechaInicio?: string, fechaFin?: string, banco?: string, cuentaContable?: string): Observable<any> {
     let url = `${this.baseUrl}/pagosTransacciones?`;
     if (empresaId) url += `empresa_id=${empresaId}&`;
     if (fechaInicio) url += `fecha_inicio=${fechaInicio}&`;
     if (fechaFin) url += `fecha_fin=${fechaFin}&`;
     if (banco) url += `banco=${encodeURIComponent(banco)}&`;
+    if (cuentaContable) url += `cuenta_contable=${encodeURIComponent(cuentaContable)}&`;
     if (url.endsWith('&') || url.endsWith('?')) {
       url = url.slice(0, -1);
     }
@@ -64,10 +65,75 @@ export class ApiService {
     return this.http.get(url);
   }
 
-  getCuposProv(empresaId?: number, codigoProveedor?: string): Observable<any> {
+  getAutPagosAp(empresaId?: number, fechaCorte?: string, codigoProveedor?: string): Observable<any> {
+    let url = `${this.baseUrl}/autPagosAp?`;
+    if (empresaId) url += `empresa_id=${empresaId}&`;
+    if (fechaCorte) url += `fechaCorte=${fechaCorte}&`;
+    if (codigoProveedor) url += `codigo=${encodeURIComponent(codigoProveedor)}&`;
+    if (url.endsWith('&') || url.endsWith('?')) {
+      url = url.slice(0, -1);
+    }
+    return this.http.get(url);
+  }
+
+  insertaAutPago(payload: any): Observable<any> {
+    return this.http.post(`${this.baseUrl}/insertaAutPago`, payload);
+  }
+
+  getAutPagosHist(empresaId?: number, fechaCorte?: string, codigoProveedor?: string): Observable<any> {
+    let url = `${this.baseUrl}/autPagosHist?`;
+    if (empresaId) url += `empresa_id=${empresaId}&`;
+    if (fechaCorte) url += `fechaCorte=${fechaCorte}&`;
+    if (codigoProveedor) url += `codigo=${encodeURIComponent(codigoProveedor)}&`;
+    if (url.endsWith('&') || url.endsWith('?')) {
+      url = url.slice(0, -1);
+    }
+    return this.http.get(url);
+  }
+
+  getAutPagosDetalles(empresaId?: number, numero?: string | number, codigoProveedor?: string): Observable<any> {
+    let url = `${this.baseUrl}/autPagosDetalles?`;
+    if (empresaId) url += `empresa_id=${empresaId}&`;
+    if (numero !== undefined && numero !== null) url += `numero=${encodeURIComponent(numero)}&`;
+    if (codigoProveedor) url += `codigo=${encodeURIComponent(codigoProveedor)}&`;
+    if (url.endsWith('&') || url.endsWith('?')) {
+      url = url.slice(0, -1);
+    }
+    return this.http.get(url);
+  }
+
+  actualizarAutPagoDetalle(id: number, payload: any): Observable<any> {
+    return this.http.put(`${this.baseUrl}/autPagosDetalles/${id}`, payload);
+  }
+
+  eliminarAutPagoDetalle(id: number, empresaId?: number): Observable<any> {
+    let url = `${this.baseUrl}/autPagosDetalles/${id}`;
+    if (empresaId) {
+      url += `?empresa_id=${empresaId}`;
+    }
+    return this.http.delete(url);
+  }
+
+  eliminarAutPago(numero: string | number, empresaId?: number, idFila?: number): Observable<any> {
+    let url = `${this.baseUrl}/autPagos/${encodeURIComponent(numero)}`;
+    const params: string[] = [];
+    if (empresaId) params.push(`empresa_id=${empresaId}`);
+    if (idFila) params.push(`id_fila=${idFila}`);
+    if (params.length > 0) {
+      url += `?${params.join('&')}`;
+    }
+    return this.http.delete(url);
+  }
+
+  agregarDetallesAutPago(payload: any): Observable<any> {
+    return this.http.post(`${this.baseUrl}/agregarDetallesAutPago`, payload);
+  }
+
+  getCuposProv(empresaId?: number, codigoProveedor?: string, fechaCorte?: string): Observable<any> {
     let url = `${this.baseUrl}/cuposProv?`;
     if (empresaId) url += `empresa_id=${empresaId}&`;
     if (codigoProveedor) url += `codigo=${encodeURIComponent(codigoProveedor)}&`;
+    if (fechaCorte) url += `fechaCorte=${encodeURIComponent(fechaCorte)}&`;
     if (url.endsWith('&') || url.endsWith('?')) {
       url = url.slice(0, -1);
     }
@@ -93,6 +159,7 @@ export class ApiService {
   putUsuarioInactive(id: number): Observable<any> {
     return this.http.put(`${this.baseUrl}/usuarios/${id}/inactive`, {});
   }
+  //-----Permisos-------//
   getTransacciones(): Observable<any> {
     return this.http.get(`${this.baseUrl}/transacciones`);
   }
@@ -121,5 +188,41 @@ export class ApiService {
     autretencion1: string;
   }): Observable<any> {
     return this.http.put(`${this.baseUrl}/ats/retencion/autorizacion`, params);
+  }
+
+  //-----INVENTARIO EQUIPOS-------//
+  getInventarioEquipos(filtros?: { tipo?: string; lugar?: string; buscar?: string }): Observable<any[]> {
+    let url = `${this.baseUrl}/inventario-equipos?`;
+    if (filtros?.tipo) url += `tipo=${encodeURIComponent(filtros.tipo)}&`;
+    if (filtros?.lugar) url += `lugar=${encodeURIComponent(filtros.lugar)}&`;
+    if (filtros?.buscar) url += `buscar=${encodeURIComponent(filtros.buscar)}&`;
+    if (url.endsWith('&') || url.endsWith('?')) {
+      url = url.slice(0, -1);
+    }
+    return this.http.get<any[]>(url);
+  }
+
+  getInventarioTipos(): Observable<string[]> {
+    return this.http.get<string[]>(`${this.baseUrl}/inventario-equipos/tipos`);
+  }
+
+  getInventarioLugares(): Observable<string[]> {
+    return this.http.get<string[]>(`${this.baseUrl}/inventario-equipos/lugares`);
+  }
+
+  getInventarioEquipo(id: number): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/inventario-equipos/${id}`);
+  }
+
+  postInventarioEquipo(data: any): Observable<any> {
+    return this.http.post<any>(`${this.baseUrl}/inventario-equipos`, data);
+  }
+
+  putInventarioEquipo(id: number, data: any): Observable<any> {
+    return this.http.put<any>(`${this.baseUrl}/inventario-equipos/${id}`, data);
+  }
+
+  deleteInventarioEquipo(id: number): Observable<any> {
+    return this.http.delete<any>(`${this.baseUrl}/inventario-equipos/${id}`);
   }
 }

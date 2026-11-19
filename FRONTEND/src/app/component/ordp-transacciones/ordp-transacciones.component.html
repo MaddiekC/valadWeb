@@ -1,9 +1,92 @@
-<h4 style="color: rgb(1, 1, 199);">TRANSACCIONES</h4>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h4 style="color: rgb(1, 1, 199);" class="mb-0 fw-bold">
+            <i class="bi bi-arrow-left-right me-1"></i> TRANSACCIONES BANCARIAS
+        </h4>
+        <small class="text-muted">Gestión de transferencias por cuenta bancaria</small>
+    </div>
 
-<!-- Barra de Controles: Empresa, Fechas, Banco y Búsqueda -->
-<div class="row mb-3 g-3 align-items-center">
+    <!-- Indicador de Total Filtrado -->
+    <div class="d-flex align-items-center gap-2">
+        <div class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 d-flex align-items-center gap-2 shadow-sm"
+            style="border-radius: 8px;">
+            <i class="bi bi-cash-stack fs-6"></i>
+            <span class="text-uppercase fw-bold" style="font-size: 0.72rem; letter-spacing: 0.5px;">Total Filtrado:</span>
+            <span class="fs-6 fw-bold">{{ calcularTotalFiltradas() | currency:'USD':'symbol':'1.2-2' }}</span>
+        </div>
+        <div class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-3 py-2 d-flex align-items-center gap-2 shadow-sm"
+            style="border-radius: 8px;">
+            <i class="bi bi-list-check fs-6"></i>
+            <span class="text-uppercase fw-bold" style="font-size: 0.72rem; letter-spacing: 0.5px;">Registros:</span>
+            <span class="fs-6 fw-bold">{{ transaccionesFiltradas.length }}</span>
+        </div>
+    </div>
+</div>
+
+<!-- Barra de Pestañas / División por Banco Emisor -->
+<div class="card shadow-sm border-0 mb-3" style="border-radius: 12px; overflow: hidden;">
+    <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <ul class="nav nav-pills custom-nav-tabs gap-2 mb-0">
+            <!-- Pestaña Banco Guayaquil -->
+            <li class="nav-item">
+                <button type="button" class="nav-link d-flex align-items-center gap-2 py-2 px-3"
+                    [class.active]="cuentaSeleccionada === '101010201002'"
+                    (click)="cambiarCuenta('101010201002')">
+                    <i class="bi bi-bank2" style="font-size: 1.1rem; color: #d10068;"></i>
+                    <span class="fw-bold">Banco Guayaquil</span>
+                    <span class="badge bg-light text-dark border px-2 py-1" style="font-size: 0.72rem;">101010201002</span>
+                    <span class="badge"
+                        [ngClass]="cuentaSeleccionada === '101010201002' ? 'bg-white text-primary' : 'bg-primary text-white'">
+                        {{ contarPorCuenta('101010201002') }}
+                    </span>
+                    <span class="badge"
+                        [ngClass]="cuentaSeleccionada === '101010201002' ? 'bg-success text-white' : 'bg-success-subtle text-success border border-success-subtle'">
+                        {{ totalPorCuenta('101010201002') | currency:'USD':'symbol':'1.2-2' }}
+                    </span>
+                </button>
+            </li>
+
+            <!-- Pestaña Banco Bolivariano -->
+            <li class="nav-item">
+                <button type="button" class="nav-link d-flex align-items-center gap-2 py-2 px-3"
+                    [class.active]="cuentaSeleccionada === '101010201004'"
+                    (click)="cambiarCuenta('101010201004')">
+                    <i class="bi bi-bank" style="font-size: 1.1rem; color: #008d36;"></i>
+                    <span class="fw-bold">Banco Bolivariano</span>
+                    <span class="badge bg-light text-dark border px-2 py-1" style="font-size: 0.72rem;">101010201004</span>
+                    <span class="badge"
+                        [ngClass]="cuentaSeleccionada === '101010201004' ? 'bg-white text-primary' : 'bg-primary text-white'">
+                        {{ contarPorCuenta('101010201004') }}
+                    </span>
+                    <span class="badge"
+                        [ngClass]="cuentaSeleccionada === '101010201004' ? 'bg-success text-white' : 'bg-success-subtle text-success border border-success-subtle'">
+                        {{ totalPorCuenta('101010201004') | currency:'USD':'symbol':'1.2-2' }}
+                    </span>
+                </button>
+            </li>
+
+        </ul>
+
+        <!-- Información de cuenta seleccionada -->
+        <div class="d-none d-lg-flex align-items-center gap-2 text-muted small">
+            <i class="bi bi-info-circle text-primary"></i>
+            <span *ngIf="cuentaSeleccionada === '101010201002'">
+                Cuenta emisora: <strong class="text-dark">Banco Guayaquil (101010201002)</strong>
+            </span>
+            <span *ngIf="cuentaSeleccionada === '101010201004'">
+                Cuenta emisora: <strong class="text-dark">Banco Bolivariano (101010201004)</strong>
+            </span>
+            <span *ngIf="cuentaSeleccionada === 'todas'">
+                Visualizando transferencias de <strong class="text-dark">Banco Guayaquil y Banco Bolivariano</strong>
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- Barra de Controles: Empresa, Fechas, Banco Destino y Búsqueda -->
+<div class="row mb-3 g-2 align-items-center">
     <div class="col-auto">
-        <label for="selectEmpresa" class="form-label mb-0 fw-bold">Empresa:</label>
+        <label for="selectEmpresa" class="form-label mb-0 fw-bold small">Empresa:</label>
         <select id="selectEmpresa" class="form-select form-select-sm" style="min-width: 220px;"
             [(ngModel)]="empresaSeleccionada" (change)="onEmpresaChange()">
             <option *ngFor="let emp of empresas" [value]="emp.idEmpresa">
@@ -13,62 +96,45 @@
     </div>
 
     <div class="col-auto">
-        <label for="fechaInicio" class="form-label mb-0 fw-bold">Desde:</label>
+        <label for="fechaInicio" class="form-label mb-0 fw-bold small">Desde:</label>
         <input id="fechaInicio" type="date" class="form-control form-control-sm"
             [(ngModel)]="fechaInicio" (change)="onFechaChange()">
     </div>
 
     <div class="col-auto">
-        <label for="fechaFin" class="form-label mb-0 fw-bold">Hasta:</label>
+        <label for="fechaFin" class="form-label mb-0 fw-bold small">Hasta:</label>
         <input id="fechaFin" type="date" class="form-control form-control-sm"
             [(ngModel)]="fechaFin" (change)="onFechaChange()">
     </div>
-
-    <div class="col-auto">
-        <label for="selectBanco" class="form-label mb-0 fw-bold">Banco:</label>
-        <select id="selectBanco" class="form-select form-select-sm" style="min-width: 180px;"
-            [(ngModel)]="bancoSeleccionado" (change)="aplicarFiltros()">
-            <option value="">Todos los Bancos</option>
-            <option *ngFor="let banco of bancosDisponibles" [value]="banco">
-                {{ banco }}
-            </option>
-        </select>
-    </div>
-
+    
     <div class="col-auto ms-auto">
-        <label for="buscarFiltro" class="form-label mb-0 fw-bold">Buscar:</label>
-        <input id="buscarFiltro" type="text" class="form-control form-control-sm" style="width: 220px;"
+        <label for="buscarFiltro" class="form-label mb-0 fw-bold small">Buscar:</label>
+        <input id="buscarFiltro" type="text" class="form-control form-control-sm" style="width: 240px;"
             placeholder="No.Comp, Beneficiario, Ruc..." [(ngModel)]="filtroBusqueda"
             (input)="aplicarFiltros()">
     </div>
 </div>
 
+<!-- Tabla de Transacciones -->
 <div class="premium-table-card">
-    <table class="premium-table">
-        <colgroup>
-            <col>
-            <col>
-            <col>
-            <col>
-            <col>
-            <col>
-            <col>
-            <col>
-            <col>
-            <col *hasPermission="12">
-        </colgroup>
+    <div *ngIf="cargando" class="text-center py-4">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Cargando transacciones...</span>
+        </div>
+        <p class="text-muted small mt-2 mb-0">Cargando registros de transferencias...</p>
+    </div>
+
+    <table *ngIf="!cargando" class="premium-table">
         <thead style="text-align: center;">
             <tr>
-                <th>Aceptar</th>
+                <th style="width: 50px;">Aceptar</th>
                 <th>No.Comp.</th>
                 <th>Fecha</th>
                 <th>Ruc</th>
                 <th>Beneficiario</th>
-                <th>Banco</th>
+                <th>Banco Destino</th>
                 <th>Concepto</th>
-                <th>Valor</th>
-                <th>Cta.Corriente</th>
-                <th *hasPermission="12">...</th>
+                <th class="text-end">Valor</th>
             </tr>
         </thead>
         <tbody>
@@ -80,7 +146,7 @@
                 </td>
 
                 <!-- Columna No.Comp -->
-                <td class="text-center">
+                <td class="text-center fw-semibold">
                     {{ transaccion.num_comp }}
                 </td>
 
@@ -95,53 +161,47 @@
                 </td>
 
                 <!-- Columna Beneficiario -->
-                <td>
+                <td class="fw-medium">
                     {{ transaccion.beneficiario }}
                 </td>
 
-                <!-- Columna Banco -->
+                <!-- Columna Banco Destino -->
                 <td class="text-center">
-                    {{ transaccion.banco }}
+                    <span class="badge bg-light text-dark border">
+                        {{ transaccion.banco || 'N/D' }}
+                    </span>
                 </td>
 
                 <!-- Columna Concepto -->
-                <td style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+                <td style="max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
                     [title]="transaccion.concepto">
                     {{ transaccion.concepto }}
                 </td>
 
                 <!-- Columna Valor -->
-                <td class="text-end">
+                <td class="text-end fw-bold text-success">
                     {{ transaccion.valor | currency:'USD':'symbol':'1.2-2' }}
                 </td>
 
-                <!-- Columna Cta.Corriente -->
-                <td class="text-center">
-                    {{ transaccion.nro_cuenta }}
+                <!-- Columna Banco Emisor (visible en vista Todas) -->
+                <td *ngIf="cuentaSeleccionada === 'todas'" class="text-center">
+                    <span class="badge px-2 py-1"
+                        [ngClass]="(transaccion.cuenta_contable || '').trim() === '101010201002' ? 'bg-primary' : 'bg-success'">
+                        {{ obtenerNombreBanco(transaccion.cuenta_contable) }}
+                    </span>
                 </td>
 
-                <!-- Acciones -->
-                <td *hasPermission="12" class="d-flex justify-content-center align-items-center">
-                    <button *hasPermission="13" class="btn btnAngosto " data-bs-toggle="tooltip" title="Editar registro"
-                        style="background-color:#e7bd35 ;" (click)="startEdit(transaccion.id_fila)">
-                        <i class="bi bi-pencil"></i>
-                    </button>
-                    <button *hasPermission="14" class="btn btnAngosto " data-bs-toggle="tooltip"
-                        title="Eliminar registro" style="background-color:#e7354d ;"
-                        (click)="openConfirmModal(transaccion.id_fila)">
-                        <i class="bi bi-trash"></i>
-                    </button>
-                </td>
             </tr>
             <tr *ngIf="transaccionesFiltradas.length === 0">
-                <td [attr.colspan]="10" class="text-center text-muted py-3">
+                <td [attr.colspan]="cuentaSeleccionada === 'todas' ? 11 : 10" class="text-center text-muted py-4">
+                    <i class="bi bi-inbox fs-3 d-block text-muted mb-2"></i>
                     No se encontraron registros de transacciones para los criterios seleccionados.
                 </td>
             </tr>
         </tbody>
-        <tfoot>
+        <tfoot *ngIf="transaccionesFiltradas.length > 0">
             <tr>
-                <td [attr.colspan]="10" class="text-center">
+                <td [attr.colspan]="cuentaSeleccionada === 'todas' ? 11 : 10" class="text-center pt-3">
                     <pagination-controls (pageChange)="paginaActual = $event" [autoHide]="true" [maxSize]="15"
                         previousLabel="«" nextLabel="»">
                     </pagination-controls>

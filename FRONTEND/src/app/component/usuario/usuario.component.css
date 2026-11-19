@@ -10,3 +10,27 @@
     cursor: pointer;
     border-radius: 4px;
 }
+
+.permisos-scroll {
+    max-height: 55vh;
+    overflow-y: auto;
+    padding-right: 8px;
+}
+
+.permisos-scroll::-webkit-scrollbar {
+    width: 6px;
+}
+
+.permisos-scroll::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 4px;
+}
+
+.permisos-scroll::-webkit-scrollbar-thumb {
+    background: #bbb;
+    border-radius: 4px;
+}
+
+.permisos-scroll::-webkit-scrollbar-thumb:hover {
+    background: #999;
+}

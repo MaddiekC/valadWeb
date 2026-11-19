@@ -1,4 +1,4 @@
-<h4 style="color: rgb(1, 1, 199);">CHEQUES</h4>
+<h4 style="color: rgb(1, 1, 199);">GENERACIÓN DE LISTADO DE CHEQUES</h4>
 
 <!-- Barra de Controles: Empresa, Fechas, Banco y Búsqueda -->
 <div class="row mb-3 g-3 align-items-center">
@@ -24,17 +24,6 @@
             [(ngModel)]="fechaFin" (change)="onFechaChange()">
     </div>
 
-    <div class="col-auto">
-        <label for="selectBanco" class="form-label mb-0 fw-bold">Banco:</label>
-        <select id="selectBanco" class="form-select form-select-sm" style="min-width: 180px;"
-            [(ngModel)]="bancoSeleccionado" (change)="aplicarFiltros()">
-            <option value="">Todos los Bancos</option>
-            <option *ngFor="let banco of bancosDisponibles" [value]="banco">
-                {{ banco }}
-            </option>
-        </select>
-    </div>
-
     <div class="col-auto ms-auto">
         <label for="buscarFiltro" class="form-label mb-0 fw-bold">Buscar:</label>
         <input id="buscarFiltro" type="text" class="form-control form-control-sm" style="width: 220px;"
@@ -53,7 +42,6 @@
             <col>
             <col>
             <col>
-            <col>
             <col *hasPermission="12">
         </colgroup>
         <thead style="text-align: center;">
@@ -61,12 +49,11 @@
                 <th>Aceptar</th>
                 <th>No.Comp.</th>
                 <th>Fecha</th>
-                <th>Ruc</th>
                 <th>Beneficiario</th>
-                <th>Banco</th>
-                <th>Cta.Corriente</th>
                 <th>Concepto</th>
                 <th>Valor</th>
+                <th>Cta.Corriente</th>
+                <th>Ruc</th>
                 <th *hasPermission="12">...</th>
             </tr>
         </thead>
@@ -88,37 +75,33 @@
                     {{ cheque.fecha_pago | date: 'dd/MM/yyyy' }}
                 </td>
 
-                <!-- Columna Ruc -->
-                <td class="text-center">
-                    {{ cheque.ruc }}
-                </td>
-
+                
                 <!-- Columna Beneficiario -->
                 <td>
                     {{ cheque.beneficiario }}
                 </td>
 
-                <!-- Columna Banco -->
-                <td class="text-center">
-                    {{ cheque.banco }}
-                </td>
-
+                
                 <!-- Columna Concepto -->
                 <td style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
                     [title]="cheque.concepto">
                     {{ cheque.concepto }}
                 </td>
-
+                
                 <!-- Columna Valor -->
                 <td class="text-end">
                     {{ cheque.valor | currency:'USD':'symbol':'1.2-2' }}
                 </td>
-
+                
                 <!-- Columna Cta.Corriente -->
                 <td class="text-center">
                     {{ cheque.nro_cuenta }}
                 </td>
-
+                
+                <!-- Columna Ruc -->
+                <td class="text-center">
+                    {{ cheque.ruc }}
+                </td>
 
                 <!-- Acciones -->
                 <td *hasPermission="12" class="d-flex justify-content-center align-items-center">
