@@ -23,13 +23,13 @@ export interface Transaccion {
 }
 
 @Component({
-  selector: 'app-ordp-transacciones',
+  selector: 'app-ordp-transferencias',
   standalone: true,
   imports: [CommonModule, RouterModule, NgxPaginationModule, FormsModule, HasPermissionDirective],
-  templateUrl: './ordp-transacciones.component.html',
-  styleUrl: './ordp-transacciones.component.css'
+  templateUrl: './ordp-transferencias.component.html',
+  styleUrl: './ordp-transferencias.component.css'
 })
-export class OrdpTransaccionesComponent implements OnInit, AfterViewInit {
+export class OrdpTransferenciasComponent implements OnInit, AfterViewInit {
   @ViewChild('confirmModal') confirmModal!: ElementRef;
   private modalInstance: any;
   private pendingDeleteId!: number;

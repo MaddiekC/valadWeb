@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\EmpresaController;
 use App\Http\Controllers\DetallePagoController;
+use App\Http\Controllers\TipoPagoController;
 use App\Http\Controllers\AtsController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\InventarioEquipoController;
@@ -45,6 +46,19 @@ Route::group(
         Route::delete('/autPagos/{id?}', [DetallePagoController::class, 'eliminaAutPago']);
         Route::post('/agregarDetallesAutPago', [DetallePagoController::class, 'agregarDetallesAutPago']);
         Route::get('/cuposProv', [DetallePagoController::class, 'cuposProv']);
+
+        // Orden de Pago (TipoPagoController)
+        Route::prefix('tipo-pago')->group(function () {
+            Route::get('/cuposProv', [TipoPagoController::class, 'cuposProv']);
+            Route::get('/autPagosAp', [TipoPagoController::class, 'autPagosAp']);
+            Route::post('/insertaAutPago', [TipoPagoController::class, 'insertaAutPago']);
+            Route::get('/autPagosHist', [TipoPagoController::class, 'autPagosHist']);
+            Route::get('/autPagosDetalles', [TipoPagoController::class, 'autPagosDetalles']);
+            Route::put('/autPagosDetalles/{id?}', [TipoPagoController::class, 'actualizaAutPagoDetalle']);
+            Route::delete('/autPagosDetalles/{id?}', [TipoPagoController::class, 'eliminaAutPagoDetalle']);
+            Route::delete('/autPagos/{id?}', [TipoPagoController::class, 'eliminaAutPago']);
+            Route::post('/agregarDetallesAutPago', [TipoPagoController::class, 'agregarDetallesAutPago']);
+        });
     
         Route::get('/usuarios', [UserController::class, 'index']); // Listar usuarios
         Route::post('/usuarios', [UserController::class, 'store']); // Crear usuario

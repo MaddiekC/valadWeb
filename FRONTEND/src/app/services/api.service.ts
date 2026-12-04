@@ -140,6 +140,82 @@ export class ApiService {
     return this.http.get(url);
   }
 
+  //-----Orden de Pago (TipoPagoController)--------//
+  getTipoPagoCuposProv(empresaId?: number, codigoProveedor?: string, fechaCorte?: string): Observable<any> {
+    let url = `${this.baseUrl}/tipo-pago/cuposProv?`;
+    if (empresaId) url += `empresa_id=${empresaId}&`;
+    if (codigoProveedor) url += `codigo=${encodeURIComponent(codigoProveedor)}&`;
+    if (fechaCorte) url += `fechaCorte=${encodeURIComponent(fechaCorte)}&`;
+    if (url.endsWith('&') || url.endsWith('?')) {
+      url = url.slice(0, -1);
+    }
+    return this.http.get(url);
+  }
+
+  getTipoPagoAutPagosAp(empresaId?: number, fechaCorte?: string, codigoProveedor?: string): Observable<any> {
+    let url = `${this.baseUrl}/tipo-pago/autPagosAp?`;
+    if (empresaId) url += `empresa_id=${empresaId}&`;
+    if (fechaCorte) url += `fechaCorte=${fechaCorte}&`;
+    if (codigoProveedor) url += `codigo=${encodeURIComponent(codigoProveedor)}&`;
+    if (url.endsWith('&') || url.endsWith('?')) {
+      url = url.slice(0, -1);
+    }
+    return this.http.get(url);
+  }
+
+  insertaTipoPagoAutPago(payload: any): Observable<any> {
+    return this.http.post(`${this.baseUrl}/tipo-pago/insertaAutPago`, payload);
+  }
+
+  getTipoPagoAutPagosHist(empresaId?: number, fechaCorte?: string, codigoProveedor?: string): Observable<any> {
+    let url = `${this.baseUrl}/tipo-pago/autPagosHist?`;
+    if (empresaId) url += `empresa_id=${empresaId}&`;
+    if (fechaCorte) url += `fechaCorte=${fechaCorte}&`;
+    if (codigoProveedor) url += `codigo=${encodeURIComponent(codigoProveedor)}&`;
+    if (url.endsWith('&') || url.endsWith('?')) {
+      url = url.slice(0, -1);
+    }
+    return this.http.get(url);
+  }
+
+  getTipoPagoAutPagosDetalles(empresaId?: number, numero?: string | number, codigoProveedor?: string): Observable<any> {
+    let url = `${this.baseUrl}/tipo-pago/autPagosDetalles?`;
+    if (empresaId) url += `empresa_id=${empresaId}&`;
+    if (numero !== undefined && numero !== null) url += `numero=${encodeURIComponent(numero)}&`;
+    if (codigoProveedor) url += `codigo=${encodeURIComponent(codigoProveedor)}&`;
+    if (url.endsWith('&') || url.endsWith('?')) {
+      url = url.slice(0, -1);
+    }
+    return this.http.get(url);
+  }
+
+  actualizarTipoPagoAutPagoDetalle(id: number, payload: any): Observable<any> {
+    return this.http.put(`${this.baseUrl}/tipo-pago/autPagosDetalles/${id}`, payload);
+  }
+
+  eliminarTipoPagoAutPagoDetalle(id: number, empresaId?: number): Observable<any> {
+    let url = `${this.baseUrl}/tipo-pago/autPagosDetalles/${id}`;
+    if (empresaId) {
+      url += `?empresa_id=${empresaId}`;
+    }
+    return this.http.delete(url);
+  }
+
+  eliminarTipoPagoAutPago(numero: string | number, empresaId?: number, idFila?: number): Observable<any> {
+    let url = `${this.baseUrl}/tipo-pago/autPagos/${encodeURIComponent(numero)}`;
+    const params: string[] = [];
+    if (empresaId) params.push(`empresa_id=${empresaId}`);
+    if (idFila) params.push(`id_fila=${idFila}`);
+    if (params.length > 0) {
+      url += `?${params.join('&')}`;
+    }
+    return this.http.delete(url);
+  }
+
+  agregarTipoPagoDetallesAutPago(payload: any): Observable<any> {
+    return this.http.post(`${this.baseUrl}/tipo-pago/agregarDetallesAutPago`, payload);
+  }
+
   //-----ATS--------//
   getAts(ats: ParametrosAts): Observable<any> {
     return this.http.post(`${this.baseUrl}/ats/procesar`, ats);

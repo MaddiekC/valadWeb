@@ -26,9 +26,9 @@ export const routes: Routes = [
         data: { title: 'Ordp-Cheques' }
       },
       {
-        path: 'ordp-transacciones',
-        loadComponent: () => import('./component/ordp-transacciones/ordp-transacciones.component').then(m => m.OrdpTransaccionesComponent),
-        data: { title: 'Ordp-Transacciones' }
+        path: 'ordp-transferencias',
+        loadComponent: () => import('./component/ordp-transferencias/ordp-transferencias.component').then(m => m.OrdpTransferenciasComponent),
+        data: { title: 'Ordp-Transferencias' }
       },
       {
         path: 'orden-pago',

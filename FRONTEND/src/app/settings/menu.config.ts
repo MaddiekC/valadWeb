@@ -25,7 +25,7 @@ export const MENU_CONFIG = [
     submenus: [
       { title: 'Tipo de Pago', route: '/orden-pago', permission: 50 },
       { title: 'Cheques', route: '/ordp-cheques', permission: 50 },
-      { title: 'Transacciones', route: '/ordp-transacciones', permission: 52 },
+      { title: 'Transferencias', route: '/ordp-transferencias', permission: 52 },
     ]
   },
   // {

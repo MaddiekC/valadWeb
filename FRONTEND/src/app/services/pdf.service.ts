@@ -13,6 +13,7 @@ export interface PdfColumn {
 export interface PdfTableConfig {
   titulo: string;
   subtitulo?: string;
+  subtitulo2?: string;
   nombreArchivo?: string;
   orientacion?: 'p' | 'portrait' | 'l' | 'landscape';
   columnas?: PdfColumn[] | string[] | any[][];
@@ -106,7 +107,7 @@ export class PdfService {
     const n = Number(value) || 0;
     try {
       const abs = Math.abs(n);
-      const formatted = new Intl.NumberFormat('es-ES', {
+      const formatted = new Intl.NumberFormat('en-US', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2
       }).format(abs);
@@ -124,7 +125,7 @@ export class PdfService {
     const n = Number(value);
     if (isNaN(n)) return String(value);
     try {
-      return new Intl.NumberFormat('es-ES', {
+      return new Intl.NumberFormat('en-US', {
         minimumFractionDigits: minDecimals,
         maximumFractionDigits: maxDecimals
       }).format(n);
@@ -163,7 +164,7 @@ export class PdfService {
 
     const marginLeft = 25;
     const marginRight = 25;
-    const headerY = 55;
+    const headerY = config.subtitulo2 ? 66 : 55;
 
     const username = this.authService.getUserInfo() ?? 'Invitado';
     const generatedAt = new Date().toLocaleString('es-ES');
@@ -187,6 +188,14 @@ export class PdfService {
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(108, 117, 125);
         doc.text(config.subtitulo, marginLeft + (logoDataUrl ? 70 : 0), 42);
+      }
+
+      // Segunda línea de subtítulo si existe
+      if (config.subtitulo2) {
+        doc.setFontSize(8.5);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(108, 117, 125);
+        doc.text(config.subtitulo2, marginLeft + (logoDataUrl ? 70 : 0), 54);
       }
 
       // Info a la derecha (fecha + usuario)

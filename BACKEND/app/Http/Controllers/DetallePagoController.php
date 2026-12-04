@@ -18,11 +18,14 @@ class DetallePagoController extends Controller
         }
 
         // Conexión dinámica
-        $this->configurarConexionDinamica2($empresaId ? (int)$empresaId : null);
+        $this->configurarConexionDinamica($empresaId ? (int)$empresaId : null);
 
         try {
-            $fechaCorteSql = $fechaCorte ? "AND cpd.Vencimiento <= '" . addslashes($fechaCorte) . " 23:59:59' " : "";
+            $saldoCuotaExpr = "CASE WHEN cuota.Id_Fila IS NOT NULL THEN (COALESCE(cuota.Valor, 0) - COALESCE(cuota.ValorPagado, 0)) ELSE COALESCE(cpd.Saldo, 0) END";
+            $saldoPendienteExpr = "({$saldoCuotaExpr} - COALESCE(aut.total_autorizado, 0))";
+            $vencimientoExpr = "COALESCE(cuota.Vencimiento, cpd.Vencimiento)";
 
+            // Subconsulta de autorizaciones pendientes por procesar (excluye anuladas 'A' y procesadas 'P' ya reflejadas en ValorPagado/Saldo)
             $subqueryAutorizados = DB::connection('dynamic')
                 ->table('ERP_Cxp_AutorizaPagos_Det as autDet')
                 ->join('ERP_Cxp_AutorizaPagos as autCab', 'autCab.Numero', '=', 'autDet.Numero')
@@ -31,25 +34,33 @@ class DetallePagoController extends Controller
                     'autDet.tipo',
                     'autDet.documento',
                     DB::raw("COALESCE(autDet.id_cia, 0) as id_cia"),
+                    DB::raw("COALESCE(autDet.cuota, 1) as cuota"),
                     DB::raw("SUM(COALESCE(autDet.Valor, 0)) as total_autorizado")
                 ])
                 ->where(function ($q) {
                     $q->whereNull('autDet.Estado')
-                        ->orWhereIn(DB::raw("LTRIM(RTRIM(autDet.Estado))"), ['', 'P', 'p'])
-                        ->orWhereIn('autDet.Estado', [' ', 'P', 'p']);
+                        ->orWhereRaw("LTRIM(RTRIM(autDet.Estado)) IN ('', 'C')");
                 })
                 ->where(function ($q) {
                     $q->whereNull('autCab.Estado')
-                        ->orWhereRaw("LTRIM(RTRIM(autCab.Estado)) <> 'A'");
+                        ->orWhereRaw("LTRIM(RTRIM(autCab.Estado)) NOT IN ('A', 'P')");
                 })
-                ->groupBy('autDet.codigo', 'autDet.tipo', 'autDet.documento', DB::raw("COALESCE(autDet.id_cia, 0)"));
+                ->groupBy(
+                    'autDet.codigo',
+                    'autDet.tipo',
+                    'autDet.documento',
+                    DB::raw("COALESCE(autDet.id_cia, 0)"),
+                    DB::raw("COALESCE(autDet.cuota, 1)")
+                );
 
             $subqueryDeudas = DB::connection('dynamic')
                 ->table('SGI_Cxp_Deuda as cpd')
+                ->leftJoin('SGI_Cxp_Cuota as cuota', 'cuota.Id_Deuda', '=', 'cpd.id_fila')
                 ->leftJoinSub($subqueryAutorizados, 'aut', function ($join) {
                     $join->on('cpd.codigo', '=', 'aut.codigo')
                         ->on('cpd.Tipo', '=', 'aut.tipo')
                         ->on('cpd.Documento', '=', 'aut.documento')
+                        ->whereRaw('COALESCE(cuota.Cuota, 1) = aut.cuota')
                         ->on(function ($clause) {
                             $clause->on('cpd.Id_Cia', '=', 'aut.id_cia')
                                 ->orWhere('aut.id_cia', '=', 0)
@@ -58,7 +69,7 @@ class DetallePagoController extends Controller
                 })
                 ->select([
                     'cpd.codigo',
-                    DB::raw("SUM(cpd.Saldo - COALESCE(aut.total_autorizado, 0)) as TotalPendiente")
+                    DB::raw("SUM({$saldoPendienteExpr}) as TotalPendiente")
                 ])
                 ->where('cpd.Saldo', '>', 0)
                 ->whereColumn('cpd.Saldo', '<=', 'cpd.Neto')
@@ -67,10 +78,15 @@ class DetallePagoController extends Controller
                         ->orWhereIn(DB::raw("LTRIM(RTRIM(cpd.Estado))"), ['P', '*'])
                         ->orWhereNull('cpd.Estado');
                 })
-                ->whereRaw("(cpd.Saldo - COALESCE(aut.total_autorizado, 0)) > 0");
+                ->where(function ($q) {
+                    $q->whereNull('cuota.Estado')
+                        ->orWhereRaw("LTRIM(RTRIM(cuota.Estado)) <> 'A'");
+                })
+                ->whereRaw("({$saldoCuotaExpr}) > 0")
+                ->whereRaw("{$saldoPendienteExpr} > 0");
 
             if ($fechaCorte) {
-                $subqueryDeudas->whereRaw("cpd.Vencimiento <= ?", [$fechaCorte . ' 23:59:59']);
+                $subqueryDeudas->whereRaw("{$vencimientoExpr} <= ?", [$fechaCorte . ' 23:59:59']);
             }
 
             $subqueryDeudas->groupBy('cpd.codigo');
@@ -115,7 +131,7 @@ class DetallePagoController extends Controller
         $codigoProveedor = $request->query('codigo');
 
         // Conexión dinámica
-        $this->configurarConexionDinamica2($empresaId ? (int)$empresaId : null);
+        $this->configurarConexionDinamica($empresaId ? (int)$empresaId : null);
 
         try {
             $query = DB::connection('dynamic')
@@ -146,6 +162,8 @@ class DetallePagoController extends Controller
                 'autPagos.FechaCorte as fechacorte',
                 'autPagos.cuenta as cuenta',
                 'autPagos.Estado as estado',
+                'autPagos.Fecha_Registro as Fecha_Registro',
+                'autPagos.Usuario_Registro as Usuario_Registro',
                 DB::raw("(SELECT COALESCE(SUM(det.Valor), 0) FROM ERP_Cxp_AutorizaPagos_Det det WHERE det.Numero = autPagos.Numero AND (det.Estado IS NULL OR LTRIM(RTRIM(det.Estado)) <> 'A')) as total")
             ])
                 ->get();
@@ -165,7 +183,7 @@ class DetallePagoController extends Controller
         $codigoProveedor = $request->query('codigo');
 
         // Conexión dinámica
-        $this->configurarConexionDinamica2($empresaId ? (int)$empresaId : null);
+        $this->configurarConexionDinamica($empresaId ? (int)$empresaId : null);
 
         try {
             $query = DB::connection('dynamic')
@@ -233,7 +251,7 @@ class DetallePagoController extends Controller
         }
 
         // Conexión dinámica
-        $this->configurarConexionDinamica2($empresaId ? (int)$empresaId : null);
+        $this->configurarConexionDinamica($empresaId ? (int)$empresaId : null);
 
         try {
             DB::connection('dynamic')->beginTransaction();
@@ -312,6 +330,30 @@ class DetallePagoController extends Controller
 
             DB::connection('dynamic')->commit();
 
+            // ── Auditoría UPDATE_DET ──────────────────────────────────────────
+            try {
+                DB::table('aud_AutorizaPagos_Log')->insert([
+                    'id_empresa'    => (int)$empresaId,
+                    'numero'        => (int)$det->Numero,
+                    'accion'        => 'UPDATE_DET',
+                    'id_fila_det'   => (int)$idFila,
+                    'codigo'        => $det->codigo ?? null,
+                    'tipo'          => $det->tipo ?? null,
+                    'documento'     => $det->documento ?? null,
+                    'valor_antes'   => $valorAnterior,
+                    'valor_despues' => $nuevoValor,
+                    'ab_antes'      => isset($det->AB) ? (int)$det->AB : null,
+                    'ab_despues'    => $ab !== null ? ((!empty($ab) && $ab != '0' && $ab !== false) ? 1 : 0) : (isset($det->AB) ? (int)$det->AB : null),
+                    'ca_antes'      => isset($det->CA) ? (int)$det->CA : null,
+                    'ca_despues'    => $ca !== null ? ((!empty($ca) && $ca != '0' && $ca !== false) ? 1 : 0) : (isset($det->CA) ? (int)$det->CA : null),
+                    'usuario'       => substr(auth()->user()->name ?? 'Sistema', 0, 60),
+                    'equipo'        => substr((string)(gethostname() ?: ''), 0, 50) ?: null,
+                    'origen'        => 'valadWeb',
+                ]);
+            } catch (\Exception $audEx) {
+                \Illuminate\Support\Facades\Log::warning('Auditoría UPDATE_DET falló id_fila=' . $idFila, ['error' => $audEx->getMessage()]);
+            }
+
             return response()->json([
                 'message' => 'Detalle de autorización actualizado correctamente y saldo de deuda sincronizado.',
                 'updated' => true
@@ -334,7 +376,7 @@ class DetallePagoController extends Controller
         }
 
         // Conexión dinámica
-        $this->configurarConexionDinamica2($empresaId ? (int)$empresaId : null);
+        $this->configurarConexionDinamica($empresaId ? (int)$empresaId : null);
 
         try {
             DB::connection('dynamic')->beginTransaction();
@@ -386,6 +428,30 @@ class DetallePagoController extends Controller
 
             DB::connection('dynamic')->commit();
 
+            // ── Auditoría DELETE_DET ──────────────────────────────────────────
+            try {
+                DB::table('aud_AutorizaPagos_Log')->insert([
+                    'id_empresa'    => (int)$empresaId,
+                    'numero'        => (int)$det->Numero,
+                    'accion'        => 'DELETE_DET',
+                    'id_fila_det'   => (int)$idFila,
+                    'codigo'        => $det->codigo ?? null,
+                    'tipo'          => $det->tipo ?? null,
+                    'documento'     => $det->documento ?? null,
+                    'valor_antes'   => (float)($det->Valor ?? 0),
+                    'valor_despues' => null,
+                    'ab_antes'      => isset($det->AB) ? (int)$det->AB : null,
+                    'ab_despues'    => null,
+                    'ca_antes'      => isset($det->CA) ? (int)$det->CA : null,
+                    'ca_despues'    => null,
+                    'usuario'       => substr(auth()->user()->name ?? 'Sistema', 0, 60),
+                    'equipo'        => substr((string)(gethostname() ?: ''), 0, 50) ?: null,
+                    'origen'        => 'valadWeb',
+                ]);
+            } catch (\Exception $audEx) {
+                \Illuminate\Support\Facades\Log::warning('Auditoría DELETE_DET falló id_fila=' . $idFila, ['error' => $audEx->getMessage()]);
+            }
+
             return response()->json([
                 'message' => 'Detalle eliminado correctamente y saldo restituido a la deuda.'
             ]);
@@ -408,7 +474,7 @@ class DetallePagoController extends Controller
         }
 
         // Conexión dinámica
-        $this->configurarConexionDinamica2($empresaId ? (int)$empresaId : null);
+        $this->configurarConexionDinamica($empresaId ? (int)$empresaId : null);
 
         try {
             DB::connection('dynamic')->beginTransaction();
@@ -491,6 +557,30 @@ class DetallePagoController extends Controller
 
             DB::connection('dynamic')->commit();
 
+            // ── Auditoría DELETE_CAB ──────────────────────────────────────────
+            try {
+                DB::table('aud_AutorizaPagos_Log')->insert([
+                    'id_empresa'    => (int)$empresaId,
+                    'numero'        => (int)$numReal,
+                    'accion'        => 'DELETE_CAB',
+                    'id_fila_det'   => null,
+                    'codigo'        => null,
+                    'tipo'          => null,
+                    'documento'     => null,
+                    'valor_antes'   => null,
+                    'valor_despues' => null,
+                    'ab_antes'      => null,
+                    'ab_despues'    => null,
+                    'ca_antes'      => null,
+                    'ca_despues'    => null,
+                    'usuario'       => substr(auth()->user()->name ?? 'Sistema', 0, 60),
+                    'equipo'        => substr((string)(gethostname() ?: ''), 0, 50) ?: null,
+                    'origen'        => 'valadWeb',
+                ]);
+            } catch (\Exception $audEx) {
+                \Illuminate\Support\Facades\Log::warning('Auditoría DELETE_CAB falló numero=' . $numReal, ['error' => $audEx->getMessage()]);
+            }
+
             return response()->json([
                 'message' => "Autorización #{$numReal} y sus detalles fueron anulados correctamente. Saldo restituido a las deudas."
             ]);
@@ -517,7 +607,7 @@ class DetallePagoController extends Controller
         }
 
         // Conexión dinámica
-        $this->configurarConexionDinamica2($empresaId ? (int)$empresaId : null);
+        $this->configurarConexionDinamica($empresaId ? (int)$empresaId : null);
 
         try {
             DB::connection('dynamic')->beginTransaction();
@@ -532,6 +622,12 @@ class DetallePagoController extends Controller
                 return response()->json(['error' => "La autorización #{$numero} no existe."], 404);
             }
 
+            $estadoCab = strtoupper(trim((string)($autExiste->Estado ?? '')));
+            if ($estadoCab !== 'C') {
+                DB::connection('dynamic')->rollBack();
+                return response()->json(['error' => "No se pueden agregar detalles porque la autorización #{$numero} no está en estado Por Cancelar."], 400);
+            }
+
             $idCia = $request->input('id_cia') ?? $request->input('id_empresa') ?? ($autExiste->id_cia ?? 0);
             if (!$idCia && $empresaId) {
                 $empresa = \App\Models\Empresa::where('idEmpresa', $empresaId)->first();
@@ -539,6 +635,10 @@ class DetallePagoController extends Controller
             }
 
             $insertados = 0;
+            $audLogRows = [];
+            $audUsuario = substr(auth()->user()->name ?? 'Sistema', 0, 60);
+            $audEquipo = substr((string)(gethostname() ?: ''), 0, 50) ?: null;
+
             foreach ($detalles as $det) {
                 $detCodigo = $det['codigo'] ?? '';
                 $detTipo = $det['tipo'] ?? '';
@@ -548,8 +648,11 @@ class DetallePagoController extends Controller
                 if (is_string($concepto) && mb_strlen($concepto) > 70) {
                     $concepto = mb_substr($concepto, 0, 70);
                 }
+                $abVal = !empty($det['AB']) || !empty($det['selectedAB']) ? 1 : 0;
+                $caVal = !empty($det['CA']) || !empty($det['selectedCA']) ? 1 : 0;
+                $valorVal = (float)($det['valor'] ?? ($det['Valor'] ?? 0));
 
-                DB::connection('dynamic')->table('ERP_Cxp_AutorizaPagos_Det')->insert([
+                $idFilaInsertado = DB::connection('dynamic')->table('ERP_Cxp_AutorizaPagos_Det')->insertGetId([
                     'id_cia' => $detIdCia ?? 0,
                     'Numero' => $numero,
                     'codigo' => substr((string)$detCodigo, 0, 6),
@@ -560,12 +663,31 @@ class DetallePagoController extends Controller
                     'emision' => $det['emision'] ?? null,
                     'vencimiento' => $det['vencimiento'] ?? null,
                     'D_Vencidos' => $det['dias_vencidos'] ?? ($det['D_Vencidos'] ?? 0),
-                    'AB' => !empty($det['AB']) || !empty($det['selectedAB']) ? 1 : 0,
-                    'CA' => !empty($det['CA']) || !empty($det['selectedCA']) ? 1 : 0,
+                    'AB' => $abVal,
+                    'CA' => $caVal,
                     'SaldoNeto' => $det['neto'] ?? ($det['SaldoNeto'] ?? 0),
-                    'Valor' => $det['valor'] ?? ($det['Valor'] ?? 0),
+                    'Valor' => $valorVal,
                     'Estado' => substr((string)($det['estado'] ?? ($det['Estado'] ?? '')), 0, 1)
-                ]);
+                ], 'id_fila');
+
+                $audLogRows[] = [
+                    'id_empresa'    => (int)$empresaId,
+                    'numero'        => (int)$numero,
+                    'accion'        => 'ADD_DET',
+                    'id_fila_det'   => (int)$idFilaInsertado,
+                    'codigo'        => substr((string)$detCodigo, 0, 6),
+                    'tipo'          => substr((string)$detTipo, 0, 3),
+                    'documento'     => substr((string)$detDoc, 0, 16),
+                    'valor_antes'   => null,
+                    'valor_despues' => $valorVal,
+                    'ab_antes'      => null,
+                    'ab_despues'    => $abVal,
+                    'ca_antes'      => null,
+                    'ca_despues'    => $caVal,
+                    'usuario'       => $audUsuario,
+                    'equipo'        => $audEquipo,
+                    'origen'        => 'valadWeb',
+                ];
 
                 // Actualizar SGI_Cxp_Deuda: restar el valor pagado del Saldo, sumar a Credito y actualizar Estado/EstadoAp
                 // $montoPago = (float)($det['valor'] ?? ($det['Valor'] ?? 0));
@@ -593,6 +715,15 @@ class DetallePagoController extends Controller
             }
 
             DB::connection('dynamic')->commit();
+
+            // ── Auditoría ADD_DET ─────────────────────────────────────────────
+            if (!empty($audLogRows)) {
+                try {
+                    DB::table('aud_AutorizaPagos_Log')->insert($audLogRows);
+                } catch (\Exception $audEx) {
+                    \Illuminate\Support\Facades\Log::warning('Auditoría ADD_DET falló numero=' . $numero, ['error' => $audEx->getMessage()]);
+                }
+            }
 
             return response()->json([
                 'message' => "Se agregaron {$insertados} registro(s) a la autorización #{$numero} exitosamente.",
@@ -624,10 +755,14 @@ class DetallePagoController extends Controller
         $valorTotal = $request->query('valor');
 
         // Conexión dinámica
-        $this->configurarConexionDinamica2($empresaId ? (int)$empresaId : null);
+        $this->configurarConexionDinamica($empresaId ? (int)$empresaId : null);
 
         try {
-            // Subconsulta de autorizaciones activas (no anuladas)
+            $saldoCuotaExpr = "CASE WHEN cuota.Id_Fila IS NOT NULL THEN (COALESCE(cuota.Valor, 0) - COALESCE(cuota.ValorPagado, 0)) ELSE COALESCE(cpd.Saldo, 0) END";
+            $saldoPendienteExpr = "({$saldoCuotaExpr} - COALESCE(aut.total_autorizado, 0))";
+            $vencimientoExpr = "COALESCE(cuota.Vencimiento, cpd.Vencimiento)";
+
+            // Subconsulta de autorizaciones pendientes por procesar (excluye anuladas 'A' y procesadas 'P' ya reflejadas en ValorPagado/Saldo)
             $subqueryAutorizados = DB::connection('dynamic')
                 ->table('ERP_Cxp_AutorizaPagos_Det as autDet')
                 ->join('ERP_Cxp_AutorizaPagos as autCab', 'autCab.Numero', '=', 'autDet.Numero')
@@ -636,33 +771,41 @@ class DetallePagoController extends Controller
                     'autDet.tipo',
                     'autDet.documento',
                     DB::raw("COALESCE(autDet.id_cia, 0) as id_cia"),
+                    DB::raw("COALESCE(autDet.cuota, 1) as cuota"),
                     DB::raw("SUM(COALESCE(autDet.Valor, 0)) as total_autorizado")
                 ])
                 ->where(function ($q) {
                     $q->whereNull('autDet.Estado')
-                        ->orWhereIn(DB::raw("LTRIM(RTRIM(autDet.Estado))"), ['', 'P', 'p'])
-                        ->orWhereIn('autDet.Estado', [' ', 'P', 'p']);
+                        ->orWhereRaw("LTRIM(RTRIM(autDet.Estado)) IN ('', 'C')");
                 })
                 ->where(function ($q) {
                     $q->whereNull('autCab.Estado')
-                        ->orWhereRaw("LTRIM(RTRIM(autCab.Estado)) <> 'A'");
+                        ->orWhereRaw("LTRIM(RTRIM(autCab.Estado)) NOT IN ('A', 'P')");
                 })
-                ->groupBy('autDet.codigo', 'autDet.tipo', 'autDet.documento', DB::raw("COALESCE(autDet.id_cia, 0)"));
+                ->groupBy(
+                    'autDet.codigo',
+                    'autDet.tipo',
+                    'autDet.documento',
+                    DB::raw("COALESCE(autDet.id_cia, 0)"),
+                    DB::raw("COALESCE(autDet.cuota, 1)")
+                );
 
             $query = DB::connection('dynamic')
                 ->table('SGI_Cxp_Deuda as cpd')
+                ->leftJoin('SGI_Cxp_Cuota as cuota', 'cuota.Id_Deuda', '=', 'cpd.id_fila')
                 ->leftJoinSub($subqueryAutorizados, 'aut', function ($join) {
                     $join->on('cpd.codigo', '=', 'aut.codigo')
                         ->on('cpd.Tipo', '=', 'aut.tipo')
                         ->on('cpd.Documento', '=', 'aut.documento')
+                        ->whereRaw('COALESCE(cuota.Cuota, 1) = aut.cuota')
                         ->on(function ($clause) {
                             $clause->on('cpd.Id_Cia', '=', 'aut.id_cia')
                                 ->orWhere('aut.id_cia', '=', 0)
                                 ->orWhereNull('cpd.Id_Cia');
                         });
                 })
-                ->leftJoin('SGI_Cxp_Cuota as cuota', 'cuota.Id_Deuda', '=', 'cpd.id_fila')
-                ->orderByDesc('cpd.Vencimiento')
+                ->orderByDesc(DB::raw($vencimientoExpr))
+                ->orderBy('cuota.Cuota')
                 ->where('cpd.Saldo', '>', 0)
                 ->whereColumn('cpd.Saldo', '<=', 'cpd.Neto')
                 ->where(function ($q) {
@@ -670,10 +813,15 @@ class DetallePagoController extends Controller
                         ->orWhereIn(DB::raw("LTRIM(RTRIM(cpd.Estado))"), ['P', '*'])
                         ->orWhereNull('cpd.Estado');
                 })
-                ->whereRaw("(cpd.Saldo - COALESCE(aut.total_autorizado, 0)) > 0");
+                ->where(function ($q) {
+                    $q->whereNull('cuota.Estado')
+                        ->orWhereRaw("LTRIM(RTRIM(cuota.Estado)) <> 'A'");
+                })
+                ->whereRaw("({$saldoCuotaExpr}) > 0")
+                ->whereRaw("{$saldoPendienteExpr} > 0");
 
             if ($fechaCorte && !$fechaFin) {
-                $query->whereRaw("cpd.Vencimiento <= ?", [$fechaCorte . ' 23:59:59']);
+                $query->whereRaw("{$vencimientoExpr} <= ?", [$fechaCorte . ' 23:59:59']);
             }
             if ($codigoProveedor) {
                 $query->where('cpd.codigo', '=', $codigoProveedor);
@@ -683,19 +831,19 @@ class DetallePagoController extends Controller
             }
 
             $facDeud = $query->select([
-                'cpd.Id_fila as id_fila',
+                DB::raw("COALESCE(cuota.Id_Fila, cpd.Id_fila) as id_fila"),
                 'cpd.Id_Cia as id_cia',
                 'cpd.codigo as codigo',
                 'cpd.Documento as documento',
                 'cpd.Comentario as concepto',
                 'cpd.Tipo as tipo',
-                'cuota.Cuota as cuota',
+                DB::raw("COALESCE(cuota.Cuota, 1) as cuota"),
                 'cpd.Emision as emision',
-                'cpd.Vencimiento as vencimiento',
-                DB::raw("CASE WHEN cpd.Vencimiento IS NOT NULL AND cpd.Vencimiento < GETDATE() THEN DATEDIFF(day, cpd.Vencimiento, GETDATE()) ELSE 0 END as dias_vencidos"),
-                DB::raw("CAST(cpd.Saldo - COALESCE(aut.total_autorizado, 0) AS DECIMAL(18, 2)) as neto"),
-                DB::raw("CAST(cpd.Saldo - COALESCE(aut.total_autorizado, 0) AS DECIMAL(18, 2)) as valor"),
-                'cpd.Estado as estado',
+                DB::raw("{$vencimientoExpr} as vencimiento"),
+                DB::raw("CASE WHEN {$vencimientoExpr} IS NOT NULL AND {$vencimientoExpr} < GETDATE() THEN DATEDIFF(day, {$vencimientoExpr}, GETDATE()) ELSE 0 END as dias_vencidos"),
+                DB::raw("CAST({$saldoPendienteExpr} AS DECIMAL(18, 2)) as neto"),
+                DB::raw("CAST({$saldoPendienteExpr} AS DECIMAL(18, 2)) as valor"),
+                DB::raw("COALESCE(cuota.Estado, cpd.Estado) as estado"),
             ])
                 ->get();
             return response()->json($facDeud);
@@ -722,7 +870,7 @@ class DetallePagoController extends Controller
         $detalles = $request->input('detalles', []);
 
         // Conexión dinámica
-        $this->configurarConexionDinamica2($empresaId ? (int)$empresaId : null);
+        $this->configurarConexionDinamica($empresaId ? (int)$empresaId : null);
 
         // Si no se envía $detalles como array, pero se enviaron campos individuales
         if (empty($detalles) && $request->input('documento')) {
@@ -752,11 +900,9 @@ class DetallePagoController extends Controller
         try {
             DB::connection('dynamic')->beginTransaction();
 
-            // Auto-generar número si no viene especificado
-            if (empty($numero)) {
-                $maxNum = DB::connection('dynamic')->table('ERP_Cxp_AutorizaPagos')->max('Numero');
-                $numero = ($maxNum ? (int)$maxNum : 0) + 1;
-            }
+            // El 'Numero' NO se calcula aquí: el trigger Trig_I_Erp_Cxp_AutorizaPagos
+            // lo asigna como MAX(Numero)+1. Si lo pre-calculáramos (MAX+1) el trigger
+            // volvería a sumar 1 y la secuencia saltaría de 2 en 2.
 
             $primerDetalle = reset($detalles) ?: [];
 
@@ -799,6 +945,11 @@ class DetallePagoController extends Controller
 
             $numeroReal = $cabeceraGenerada ? (int)$cabeceraGenerada->Numero : $numero;
 
+            // ── Preparar datos de auditoría ───────────────────────────────────
+            $audUsuario  = auth()->user()->name ?? 'Sistema';
+            $audEquipo   = gethostname() ?: null;
+            $audDetRows  = [];
+
             // Insertar Detalles en ERP_Cxp_AutorizaPagos_Det con el Numero real de la cabecera
             foreach ($detalles as $det) {
                 $detCodigo = $det['codigo'] ?? $codigoProveedor;
@@ -829,6 +980,25 @@ class DetallePagoController extends Controller
                     'Estado' => substr((string)($det['estado'] ?? ($det['Estado'] ?? '')), 0, 1)
                 ]);
 
+                // Acumular fila para auditoría detalle
+                $audDetRows[] = [
+                    'id_empresa'  => (int)$empresaId,
+                    'numero'      => $numeroReal,
+                    'codigo'      => substr((string)$detCodigo, 0, 6),
+                    'tipo'        => substr((string)$detTipo, 0, 3),
+                    'documento'   => substr((string)$detDoc, 0, 16),
+                    'concepto'    => $concepto,
+                    'cuota'       => (int)($det['cuota'] ?? 1),
+                    'emision'     => $det['emision'] ? substr($det['emision'], 0, 10) : null,
+                    'vencimiento' => $det['vencimiento'] ? substr($det['vencimiento'], 0, 10) : null,
+                    'saldo_neto'  => (float)($det['neto'] ?? ($det['SaldoNeto'] ?? 0)),
+                    'valor'       => (float)($det['valor'] ?? ($det['Valor'] ?? 0)),
+                    'AB'          => !empty($det['AB']) || !empty($det['selectedAB']) ? 1 : 0,
+                    'CA'          => !empty($det['CA']) || !empty($det['selectedCA']) ? 1 : 0,
+                    'usuario'     => $audUsuario,
+                    'origen'      => 'valadWeb',
+                ];
+
                 // Actualizar SGI_Cxp_Deuda: restar el valor pagado del Saldo, sumar a Credito
                 // $montoPago = (float)($det['valor'] ?? ($det['Valor'] ?? 0));
                 // $montoPagoSql = number_format($montoPago, 2, '.', '');
@@ -855,6 +1025,36 @@ class DetallePagoController extends Controller
 
             DB::connection('dynamic')->commit();
 
+            // ── Auditoría en BD local valadWeb (fuera de la transacción ERP) ──
+            // Si falla la auditoría NO se revierte la inserción ERP ya confirmada.
+            try {
+                $totalValor = array_sum(array_column($audDetRows, 'valor'));
+
+                DB::table('aud_AutorizaPagos')->insert([
+                    'id_empresa'  => (int)$empresaId,
+                    'id_cia'      => $idCia ? (int)$idCia : null,
+                    'numero'      => $numeroReal,
+                    'fecha_corte' => $fechaCorte ?: null,
+                    'cuenta'      => substr((string)$cuenta, 0, 20) ?: null,
+                    'estado'      => substr((string)$estado, 0, 1) ?: null,
+                    'usuario'     => substr($audUsuario, 0, 60),
+                    'equipo'      => $audEquipo ? substr($audEquipo, 0, 50) : null,
+                    'origen'      => 'valadWeb',
+                    'total_det'   => count($audDetRows),
+                    'total_valor' => round($totalValor, 2),
+                ]);
+
+                if (!empty($audDetRows)) {
+                    DB::table('aud_AutorizaPagos_Det')->insert($audDetRows);
+                }
+            } catch (\Exception $audEx) {
+                // Log el error de auditoría sin interrumpir la respuesta al usuario
+                \Illuminate\Support\Facades\Log::warning(
+                    'Auditoría insertaAutPago falló para Numero=' . $numeroReal,
+                    ['error' => $audEx->getMessage()]
+                );
+            }
+
             return response()->json([
                 'message' => 'Autorización de pago generada correctamente.',
                 'numero' => $numeroReal
@@ -867,121 +1067,4 @@ class DetallePagoController extends Controller
         }
     }
 
-    public function listarCheques(Request $request)
-    {
-        $empresaId = $request->query('empresa_id');
-        $fechaInicio = $request->query('fecha_inicio');
-        $fechaFin = $request->query('fecha_fin');
-        $banco = $request->query('banco');
-
-        // Conexión dinámica
-        $this->configurarConexionDinamica2($empresaId ? (int)$empresaId : null);
-
-        try {
-            $query = DB::connection('dynamic')
-                ->table('ERP_Cxp_Detalle_Pagos as dp')
-                ->leftJoin('SGI_Con_Cab as cc', function ($join) {
-                    $join->on('cc.id_cia', '=', 'dp.id_cia')
-                        ->where('cc.tipo', '=', 'EG')
-                        ->whereRaw("CAST(cc.cheque as VARCHAR(50)) = CAST(dp.NroCheque as VARCHAR(50))");
-                })
-                ->leftJoin('SGI_Cxp_Catalogo as prov', 'prov.codigo', '=', 'dp.CodigoPro')
-                ->where('dp.Tipo_Entidad', 'CHQ')
-                ->where('dp.CuentaContable', '101010201002')
-                ->where('dp.NroCheque', '=', 0);
-
-            if ($fechaInicio) {
-                $fechaInicio = substr(trim($fechaInicio), 0, 10);
-                $query->whereRaw("COALESCE(cc.fecha, dp.FechaPago) >= ?", [$fechaInicio . ' 00:00:00']);
-            }
-            if ($fechaFin) {
-                $fechaFin = substr(trim($fechaFin), 0, 10);
-                $query->whereRaw("COALESCE(cc.fecha, dp.FechaPago) <= ?", [$fechaFin . ' 23:59:59']);
-            }
-            if ($banco) {
-                $query->where('dp.BancoTarjeta', '=', $banco);
-            }
-
-            $cheques = $query->select([
-                'dp.id_fila',
-                'cc.documento as num_comp',
-                DB::raw("COALESCE(cc.fecha, dp.FechaPago) as fecha_pago"),
-                DB::raw("COALESCE(cc.beneficiario, prov.nombre) as beneficiario"),
-                'dp.BancoTarjeta as banco',
-                DB::raw("COALESCE(cc.observaciones, '') as concepto"),
-                'dp.Valor as valor',
-                'dp.NroCuenta as nro_cuenta',
-                'prov.ruc as ruc'
-            ])
-                ->get();
-
-            return response()->json($cheques);
-        } catch (\Exception $e) {
-            return response()->json([
-                'error' => 'Error al consultar la base de datos: ' . $e->getMessage()
-            ], 500);
-        }
-    }
-
-    public function listarTransacciones(Request $request)
-    {
-        $empresaId = $request->query('empresa_id');
-        $fechaInicio = $request->query('fecha_inicio');
-        $fechaFin = $request->query('fecha_fin');
-        $banco = $request->query('banco');
-        $cuentaContable = $request->query('cuenta_contable') ?: $request->query('cuenta');
-
-        // Conexión dinámica
-        $this->configurarConexionDinamica2($empresaId ? (int)$empresaId : null);
-
-        try {
-            $query = DB::connection('dynamic')
-                ->table('ERP_Cxp_Detalle_Pagos as dp')
-                ->leftJoin('SGI_Con_Cab as cc', function ($join) {
-                    $join->on('cc.id_cia', '=', 'dp.id_cia')
-                        ->where('cc.tipo', '=', 'EG')
-                        ->whereRaw("CAST(cc.cheque as VARCHAR(50)) = CAST(dp.NroCheque as VARCHAR(50))");
-                })
-                ->leftJoin('SGI_Cxp_Catalogo as prov', 'prov.codigo', '=', 'dp.CodigoPro')
-                ->where('dp.Tipo_Entidad', 'TRA');
-
-            if ($cuentaContable) {
-                $query->whereRaw("LTRIM(RTRIM(dp.CuentaContable)) = ?", [trim($cuentaContable)]);
-            } else {
-                $query->whereIn(DB::raw("LTRIM(RTRIM(dp.CuentaContable))"), ['101010201002', '101010201004']);
-            }
-
-            if ($fechaInicio) {
-                $fechaInicio = substr(trim($fechaInicio), 0, 10);
-                $query->whereRaw("COALESCE(cc.fecha, dp.FechaPago) >= ?", [$fechaInicio . ' 00:00:00']);
-            }
-            if ($fechaFin) {
-                $fechaFin = substr(trim($fechaFin), 0, 10);
-                $query->whereRaw("COALESCE(cc.fecha, dp.FechaPago) <= ?", [$fechaFin . ' 23:59:59']);
-            }
-            if ($banco) {
-                $query->where('dp.BancoTarjeta', '=', $banco);
-            }
-
-            $transacciones = $query->select([
-                'dp.id_fila',
-                'cc.documento as num_comp',
-                DB::raw("COALESCE(cc.fecha, dp.FechaPago) as fecha_pago"),
-                DB::raw("COALESCE(cc.beneficiario, prov.nombre) as beneficiario"),
-                'dp.BancoTarjeta as banco',
-                DB::raw("COALESCE(cc.observaciones, '') as concepto"),
-                'dp.Valor as valor',
-                'dp.NroCuenta as nro_cuenta',
-                'prov.ruc as ruc',
-                DB::raw("LTRIM(RTRIM(dp.CuentaContable)) as cuenta_contable")
-            ])
-                ->get();
-
-            return response()->json($transacciones);
-        } catch (\Exception $e) {
-            return response()->json([
-                'error' => 'Error al consultar la base de datos: ' . $e->getMessage()
-            ], 500);
-        }
-    }
 }

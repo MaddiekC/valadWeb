@@ -46,6 +46,8 @@ export interface AutorizaPagoCab {
   cuenta: string;
   estado: string;
   total?: number;
+  Fecha_Registro?: string;
+  Usuario_Registro?: string;
 }
 
 export interface AutorizaPagoDet {
@@ -70,6 +72,8 @@ export interface AutorizaPagoDet {
   CA?: number | string;
   valor_cuota?: number;
   EstadoAp?: number | string;
+  CodBancoPaga?: string | number;
+  CodTipoPago?: string | number;
 }
 
 export interface ProviderCupos {
@@ -208,7 +212,7 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
   cargarProveedores(mantenerSeleccion: boolean = false): void {
     if (!this.empresaSeleccionada) return;
     const provPrevioCodigo = this.proveedorSeleccionado?.codigo;
-    this.apiService.getCuposProv(this.empresaSeleccionada, undefined, this.fechaCorte).subscribe({
+    this.apiService.getTipoPagoCuposProv(this.empresaSeleccionada, undefined, this.fechaCorte).subscribe({
       next: (data: ProviderCupos[]) => {
         this.todosLosProveedores = (data || []).filter(p => Number(p.valor) > 0);
         this.aplicarFiltrosProveedores();
@@ -263,7 +267,7 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
     const currentProv = this.proveedorSeleccionado;
 
     // Cargar facturas deudas por aprobar usando autPagosAp
-    this.apiService.getAutPagosAp(
+    this.apiService.getTipoPagoAutPagosAp(
       this.empresaSeleccionada, 
       this.fechaCorte,  
       currentProv.codigo
@@ -272,10 +276,7 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
         this.todasLasFacturasPorAprobar = (data || []).map(f => {
           const cod = f.codigo || currentProv.codigo;
           // Verificar si esta factura ya está en la lista de seleccionadas
-          const sel = this.facturasSeleccionadas.find(s => 
-            (s.id_fila && f.id_fila && s.id_fila === f.id_fila) ||
-            (s.documento === f.documento && s.codigo === cod && s.tipo === f.tipo)
-          );
+          const sel = this.facturasSeleccionadas.find(s => this.esMismaFactura(s, f, cod));
 
           return {
             ...f,
@@ -322,16 +323,29 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
     this.sincronizarSeleccion(factura);
   }
 
+  private esMismaFactura(a: FacturaDeuda, b: FacturaDeuda, codigoB?: string): boolean {
+    const cuotaA = a.cuota ?? '';
+    const cuotaB = b.cuota ?? '';
+
+    if (a.id_fila && b.id_fila) {
+      return a.id_fila === b.id_fila && String(cuotaA) === String(cuotaB);
+    }
+
+    const codA = a.codigo || '';
+    const codB = codigoB ?? b.codigo ?? '';
+    return a.documento === b.documento &&
+      codA === codB &&
+      a.tipo === b.tipo &&
+      String(cuotaA) === String(cuotaB);
+  }
+
   sincronizarSeleccion(factura: FacturaDeuda): void {
     const provNombre = factura.nombre_proveedor || this.proveedorSeleccionado?.nombre || '';
     const provCodigo = factura.codigo || this.proveedorSeleccionado?.codigo || '';
     factura.nombre_proveedor = provNombre;
     factura.codigo = provCodigo;
 
-    const index = this.facturasSeleccionadas.findIndex(s => 
-      (s.id_fila && factura.id_fila && s.id_fila === factura.id_fila) ||
-      (s.documento === factura.documento && s.codigo === factura.codigo && s.tipo === factura.tipo)
-    );
+    const index = this.facturasSeleccionadas.findIndex(s => this.esMismaFactura(s, factura));
 
     if (factura.selectedAB || factura.selectedCA) {
       if (index >= 0) {
@@ -348,10 +362,7 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
     }
 
     // Sincronizar en la tabla de facturas activas si está cargada
-    const itemEnTabla = this.todasLasFacturasPorAprobar.find(f =>
-      (f.id_fila && factura.id_fila && f.id_fila === factura.id_fila) ||
-      (f.documento === factura.documento && f.codigo === factura.codigo && f.tipo === factura.tipo)
-    );
+    const itemEnTabla = this.todasLasFacturasPorAprobar.find(f => this.esMismaFactura(f, factura));
     if (itemEnTabla && itemEnTabla !== factura) {
       itemEnTabla.selectedAB = factura.selectedAB;
       itemEnTabla.selectedCA = factura.selectedCA;
@@ -380,14 +391,60 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
 
   limpiarTodasSeleccionadas(): void {
     if (this.facturasSeleccionadas.length === 0) return;
-    if (confirm('¿Está seguro de desmarcar todas las facturas seleccionadas?')) {
+
+    const cantidad = this.facturasSeleccionadas.length;
+    const totalMonto = this.calcularTotalSeleccionadas().toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+
+    Swal.fire({
+      title: '¿Limpiar selección?',
+      html: `
+        <div class="text-start mt-2" style="font-size: 0.95rem; color: #374151;">
+          <p class="mb-3 text-secondary">¿Está seguro de que desea desmarcar todos los documentos seleccionados?</p>
+          <div class="p-3 bg-light rounded-3 border" style="border-color: #e5e7eb !important;">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="text-muted small fw-medium">Documentos seleccionados:</span>
+              <span class="badge bg-warning text-dark px-2 py-1 fs-6">${cantidad}</span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+              <span class="text-muted small fw-medium">Total acumulado:</span>
+              <span class="fw-bold text-success fs-5">$${totalMonto}</span>
+            </div>
+          </div>
+        </div>
+      `,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#dc3545',
+      cancelButtonColor: '#6c757d',
+      confirmButtonText: '<i class="bi bi-trash3 me-1"></i> Sí, limpiar selección',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true,
+      focusCancel: true
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+
       this.facturasSeleccionadas = [];
+      this.paginaActualSeleccionadas = 1;
       this.todasLasFacturasPorAprobar.forEach(f => {
         f.selectedAB = false;
         f.selectedCA = false;
         f.valor = Number(f.neto) || 0;
       });
-    }
+
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: 'Selección limpiada',
+        html: `Se desmarcaron <strong>${cantidad}</strong> documento(s).`,
+        showConfirmButton: false,
+        timer: 3000,
+        timerProgressBar: true
+      });
+    });
   }
 
   get facturasSeleccionadasFiltradas(): FacturaDeuda[] {
@@ -411,7 +468,9 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
   }
 
   trackByFactura(index: number, factura: FacturaDeuda): any {
-    return factura.id_fila || `${factura.codigo}_${factura.documento}_${factura.tipo}_${factura.cuota || index}`;
+    return factura.id_fila
+      ? `${factura.id_fila}_${factura.cuota ?? ''}`
+      : `${factura.codigo}_${factura.documento}_${factura.tipo}_${factura.cuota ?? index}`;
   }
 
   generarAutorizacion(): void {
@@ -466,7 +525,7 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
     this.mensajeExito = '';
     this.mensajeError = '';
 
-    this.apiService.insertaAutPago(payload).subscribe({
+    this.apiService.insertaTipoPagoAutPago(payload).subscribe({
       next: (res: any) => {
         this.generandoAutorizacion = false;
         this.mensajeExito = res.message || `Autorización #${res.numero} generada exitosamente.`;
@@ -530,7 +589,7 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
   cargarHistorial(): void {
     if (!this.empresaSeleccionada) return;
     this.cargandoHistorial = true;
-    this.apiService.getAutPagosHist(
+    this.apiService.getTipoPagoAutPagosHist(
       this.empresaSeleccionada, 
       this.fechaCorte
     ).subscribe({
@@ -583,20 +642,32 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
     this.paginaActualHistorial = 1;
   }
 
+  filtroDetalles: string = '';
+
+  get detallesAutorizacionFiltrados(): AutorizaPagoDet[] {
+    const query = this.filtroDetalles ? this.filtroDetalles.toLowerCase().trim() : '';
+    if (!query) return this.detallesAutorizacion;
+    return this.detallesAutorizacion.filter(d =>
+      (d.codigo && String(d.codigo).toLowerCase().includes(query)) ||
+      (d.nombre && String(d.nombre).toLowerCase().includes(query)) ||
+      (d.documento && String(d.documento).toLowerCase().includes(query)) ||
+      (d.concepto && String(d.concepto).toLowerCase().includes(query)) ||
+      (d.tipo && String(d.tipo).toLowerCase().includes(query))
+    );
+  }
+
   verDetallesHistorial(cabecera: AutorizaPagoCab): void {
+    this.cancelarEdicionDetalle();
     this.autorizacionSeleccionada = cabecera;
     this.vistaHistorial = 'detalles';
     this.modoDetalles = 'ver';
+    this.filtroDetalles = '';
     this.detallesAutorizacion = [];
     this.cargandoDetalles = true;
     this.mensajeDetalleExito = '';
     this.mensajeDetalleError = '';
 
-    if (this.historialModalInstance) {
-      this.historialModalInstance.show();
-    }
-
-    this.apiService.getAutPagosDetalles(
+    this.apiService.getTipoPagoAutPagosDetalles(
       this.empresaSeleccionada, 
       cabecera.numero
     ).subscribe({
@@ -673,7 +744,7 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
 
       this.eliminandoAutorizacionId = item.id_fila || item.numero;
 
-      this.apiService.eliminarAutPago(item.numero, this.empresaSeleccionada, item.id_fila).subscribe({
+      this.apiService.eliminarTipoPagoAutPago(item.numero, this.empresaSeleccionada, item.id_fila).subscribe({
         next: (res: any) => {
           this.eliminandoAutorizacionId = null;
 
@@ -828,7 +899,7 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
       valor: valorNum
     };
 
-    this.apiService.actualizarAutPagoDetalle(this.detalleEnEdicion.id_fila, payload).subscribe({
+    this.apiService.actualizarTipoPagoAutPagoDetalle(this.detalleEnEdicion.id_fila, payload).subscribe({
       next: (res: any) => {
         this.guardandoDetalle = false;
         detOriginal.AB = payload.AB;
@@ -871,6 +942,12 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
     if (!det) return false;
     const est = (det.estado || '').trim();
     return est === '';
+  }
+
+  puedeAgregarDetalles(): boolean {
+    if (!this.autorizacionSeleccionada) return false;
+    const est = String(this.autorizacionSeleccionada.estado || '').trim().toUpperCase();
+    return est === 'C' || est === 'POR CANCELAR';
   }
 
   eliminarDetalle(det: AutorizaPagoDet): void {
@@ -920,7 +997,7 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
       this.mensajeDetalleExito = '';
       this.mensajeDetalleError = '';
 
-      this.apiService.eliminarAutPagoDetalle(det.id_fila, this.empresaSeleccionada).subscribe({
+      this.apiService.eliminarTipoPagoAutPagoDetalle(det.id_fila, this.empresaSeleccionada).subscribe({
         next: (res: any) => {
           this.eliminandoDetalleId = null;
           this.mensajeDetalleExito = res.message || `Registro ${doc} eliminado correctamente y saldo de $${monto} restituido a la deuda.`;
@@ -935,7 +1012,7 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
             this.autorizacionSeleccionada.total = nuevoTotal;
 
             // Sincronizar detalles desde el backend
-            this.apiService.getAutPagosDetalles(this.empresaSeleccionada, this.autorizacionSeleccionada.numero).subscribe({
+            this.apiService.getTipoPagoAutPagosDetalles(this.empresaSeleccionada, this.autorizacionSeleccionada.numero).subscribe({
               next: (data: AutorizaPagoDet[]) => {
                 this.detallesAutorizacion = data || [];
               }
@@ -997,6 +1074,7 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
   }
 
   abrirAgregarRegistros(): void {
+    if (!this.puedeAgregarDetalles()) return;
     this.cancelarEdicionDetalle();
     this.modoDetalles = 'agregar';
     this.facturasParaAgregarSeleccionadas = [];
@@ -1032,24 +1110,21 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
     const rawFecha = this.autorizacionSeleccionada?.fechacorte || this.fechaCorte;
     const fecha = String(rawFecha || '').trim().substring(0, 10);
 
-    this.apiService.getAutPagosAp(this.empresaSeleccionada, fecha, this.proveedorParaAgregar).subscribe({
+    this.apiService.getTipoPagoAutPagosAp(this.empresaSeleccionada, fecha, this.proveedorParaAgregar).subscribe({
       next: (data: FacturaDeuda[]) => {
         const provActual = this.todosLosProveedores.find(p => p.codigo === this.proveedorParaAgregar);
         const provNombre = provActual ? provActual.nombre : '';
 
         // Filtrar las facturas que ya están en los detalles de esta autorización
         const existentesKeys = new Set(
-          this.detallesAutorizacion.map(d => `${d.codigo}_${d.tipo}_${d.documento}`.toLowerCase())
+          this.detallesAutorizacion.map(d => `${d.codigo}_${d.tipo}_${d.documento}_${d.cuota || 1}`.toLowerCase())
         );
 
         this.facturasPendientesParaAgregar = (data || [])
-          .filter(f => !existentesKeys.has(`${f.codigo || this.proveedorParaAgregar}_${f.tipo}_${f.documento}`.toLowerCase()))
+          .filter(f => !existentesKeys.has(`${f.codigo || this.proveedorParaAgregar}_${f.tipo}_${f.documento}_${f.cuota || 1}`.toLowerCase()))
           .map(f => {
             const cod = f.codigo || this.proveedorParaAgregar;
-            const sel = this.facturasParaAgregarSeleccionadas.find(s =>
-              (s.id_fila && f.id_fila && s.id_fila === f.id_fila) ||
-              (s.documento === f.documento && s.codigo === cod && s.tipo === f.tipo)
-            );
+            const sel = this.facturasParaAgregarSeleccionadas.find(s => this.esMismaFactura(s, f, cod));
 
             return {
               ...f,
@@ -1110,10 +1185,7 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
     factura.codigo = factura.codigo || this.proveedorParaAgregar;
     factura.nombre_proveedor = factura.nombre_proveedor || provActual?.nombre || '';
 
-    const index = this.facturasParaAgregarSeleccionadas.findIndex(s =>
-      (s.id_fila && factura.id_fila && s.id_fila === factura.id_fila) ||
-      (s.documento === factura.documento && s.codigo === factura.codigo && s.tipo === factura.tipo)
-    );
+    const index = this.facturasParaAgregarSeleccionadas.findIndex(s => this.esMismaFactura(s, factura));
 
     if (factura.selectedAB || factura.selectedCA) {
       if (index >= 0) {
@@ -1189,7 +1261,7 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
       }))
     };
 
-    this.apiService.agregarDetallesAutPago(payload).subscribe({
+    this.apiService.agregarTipoPagoDetallesAutPago(payload).subscribe({
       next: (res: any) => {
         this.guardandoNuevosDetalles = false;
         this.mensajeDetalleExito = res.message || 'Registros agregados exitosamente a la autorización.';
@@ -1234,6 +1306,10 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
   onEmpresaChange(): void {
     this.proveedorSeleccionado = null;
     this.facturasSeleccionadas = [];
+    this.autorizacionSeleccionada = null;
+    this.detallesAutorizacion = [];
+    this.modoDetalles = 'ver';
+    this.filtroDetalles = '';
     this.cargarProveedores();
   }
 
@@ -1271,6 +1347,8 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
 
     const aut = this.autorizacionSeleccionada;
     const numAut = aut.numero;
+    const usuarioCreacion = (aut.Usuario_Registro || '').trim() || 'Desconocido';
+    const fechaCreacion = aut.Fecha_Registro ? aut.Fecha_Registro.substring(0, 10).split('-').reverse().join('/') : '-';
     const estadoCabecera = this.obtenerTextoEstado(aut.estado);
 
     // Obtener info de la empresa seleccionada
@@ -1298,6 +1376,7 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
     const filasRegistros: number[] = [];
 
     let filaIndex = 0;
+    let totalGeneralPago = 0;
     for (const [, grupo] of grupos) {
       // Fila cabecera de proveedor: codigo + nombre en primera columna (colSpan)
       datos.push([
@@ -1333,14 +1412,24 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
       }
 
       // Fila # Registros y Total Parcial
+      const totalParcial = grupo.detalles.reduce((s, d) => s + (Number(d.valor) || 0), 0);
+      totalGeneralPago += totalParcial;
       datos.push([
         { content: `       # Registros  ${grupo.detalles.length}`, colSpan: 6, styles: { fontStyle: 'bold', halign: 'left' } },
         { content: 'Total Parcial', colSpan: 5, styles: { fontStyle: 'bold', halign: 'right' } },
-        { content: this.formatNumberPdf(grupo.detalles.reduce((s, d) => s + (Number(d.valor) || 0), 0)), styles: { fontStyle: 'bold', halign: 'right' } }
+        { content: this.formatNumberPdf(totalParcial), styles: { fontStyle: 'bold', halign: 'right' } }
       ]);
       filasRegistros.push(filaIndex);
       filaIndex++;
     }
+
+    // Fila final: Total Pago (suma de todos los totales parciales)
+    const filaTotalPagoIndex = filaIndex;
+    datos.push([
+      { content: `       Total Registros  ${this.detallesAutorizacion.length}`, colSpan: 6, styles: { fontStyle: 'bold', halign: 'left' } },
+      { content: 'TOTAL PAGO', colSpan: 5, styles: { fontStyle: 'bold', halign: 'right' } },
+      { content: this.formatNumberPdf(totalGeneralPago), styles: { fontStyle: 'bold', halign: 'right' } }
+    ]);
 
     const head = [
       [
@@ -1377,6 +1466,7 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
     await this.pdfService.exportarTabla({
       titulo: empresaNombre || 'LISTADO DE PAGOS AUTORIZADOS',
       subtitulo: `# De Autorizacion: ${numAut}        Estado: ${estadoCabecera}`,
+      subtitulo2: `Fecha Registro: ${fechaCreacion}        Usuario Registro: ${usuarioCreacion}`,
       nombreArchivo: `autorizacion_pagos_${numAut}.pdf`,
       orientacion: 'p',
       theme: 'plain',
@@ -1414,6 +1504,15 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
             data.cell.styles.fontStyle = 'bold';
             data.cell.styles.fontSize = 6.5;
           }
+          // Estilo para fila de Total Pago general
+          if (rowIndex === filaTotalPagoIndex) {
+            data.cell.styles.fontStyle = 'bold';
+            data.cell.styles.fontSize = 7;
+            data.cell.styles.fillColor = [242, 244, 247];
+            data.cell.styles.lineWidth = { top: 0.75, bottom: 0.75, left: 0, right: 0 };
+            data.cell.styles.lineColor = [0, 0, 0];
+            data.cell.styles.cellPadding = 2.5;
+          }
         }
       }
     });
@@ -1434,9 +1533,12 @@ export class OrdenPagoComponent implements OnInit, AfterViewInit {
     }
   }
 
-  /** Formatea número con 2 decimales para PDF */
+  /** Formatea número con separador de miles (coma) y 2 decimales para PDF */
   private formatNumberPdf(value: number): string {
     if (!value && value !== 0) return '';
-    return value.toFixed(2);
+    return Number(value).toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
   }
 }

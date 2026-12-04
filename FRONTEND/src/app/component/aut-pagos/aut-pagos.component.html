@@ -30,15 +30,15 @@
     </div>
 </div>
 
-<!-- Fila de Tablas Superiores: Proveedores y Cupos (Izquierda) + Historial de Autorizaciones (Derecha) -->
+<!-- Fila de Tablas Superiores: Proveedores (Izquierda) + Historial de Autorizaciones (Derecha) -->
 <div class="row mb-3 g-3 align-items-stretch">
-    <!-- Columna Izquierda: Tabla Maestra de Proveedores y Cupos -->
+    <!-- Columna Izquierda: Tabla Maestra de Proveedores -->
     <div class="col-12 col-lg-7 col-xl-7">
         <div class="card shadow-sm border-0 h-100" style="border-radius: 12px; overflow: hidden;">
             <div
                 class="card-header bg-success text-white py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <span class="fw-bold text-uppercase" style="font-size: 0.82rem;">
-                    <i class="bi bi-people-fill me-1"></i> Proveedores y Cupos
+                    <i class="bi bi-people-fill me-1"></i> Proveedores 
                 </span>
                 <!-- Filtro cercano de búsqueda de proveedores -->
                 <div class="d-flex align-items-center" style="max-width: 220px; width: 100%;">
@@ -55,13 +55,11 @@
                         <col style="width: 15%;">
                         <col style="width: 47%;">
                         <col style="width: 19%;">
-                        <col style="width: 19%;">
                     </colgroup>
                     <thead>
                         <tr>
                             <th>Código</th>
                             <th>Nombre</th>
-                            <th class="text-end">Cupo</th>
                             <th class="text-end">Pendiente</th>
                         </tr>
                     </thead>
@@ -72,7 +70,6 @@
                             <td class="text-center fw-bold">{{ prov.codigo }}</td>
                             <td style="max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
                                 [title]="prov.nombre">{{ prov.nombre }}</td>
-                            <td class="text-end">{{ prov.cupo | currency:'USD':'symbol':'1.2-2' }}</td>
                             <td class="text-end text-danger fw-bold">{{ prov.valor | currency:'USD':'symbol':'1.2-2' }}
                             </td>
                         </tr>
@@ -86,8 +83,6 @@
                         <tr class="table-light fw-bold"
                             style="border-top: 2px solid #dee2e6; background-color: #f8f9fa;">
                             <td colspan="2" class="text-end text-uppercase" style="font-size: 0.75rem;">Total:</td>
-                            <td class="text-end text-dark">{{ calcularTotalCupoEmpresa() |
-                                currency:'USD':'symbol':'1.2-2' }}</td>
                             <td class="text-end text-danger">{{ calcularTotalPendienteEmpresa() |
                                 currency:'USD':'symbol':'1.2-2' }}</td>
                         </tr>
@@ -592,7 +587,7 @@
                                         [disabled]="cargandoDetalles || !detallesAutorizacion || detallesAutorizacion.length === 0">
                                         <i class="bi bi-file-earmark-pdf-fill"></i>
                                     </button>
-                                    <button *ngIf="modoDetalles === 'ver'" type="button"
+                                    <button *ngIf="modoDetalles === 'ver' && puedeAgregarDetalles()" type="button"
                                         class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1 shadow-sm px-3"
                                         style="border-radius: 8px; font-weight: 600;" (click)="abrirAgregarRegistros()"
                                         title="Agregar más facturas o registros a esta autorización">
@@ -822,7 +817,7 @@
 
                     <!-- MODO 2: AGREGAR MÁS REGISTROS A LA AUTORIZACIÓN -->
                     <div *ngIf="modoDetalles === 'agregar'">
-                        <!-- 1. TABLA DE PROVEEDORES Y CUPOS -->
+                        <!-- 1. TABLA DE PROVEEDORES -->
                         <div class="card shadow-sm border-0 mb-3" style="border-radius: 10px; overflow: hidden;">
                             <div
                                 class="card-header bg-success text-white py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -844,13 +839,11 @@
                                         <col style="width: 15%;">
                                         <col style="width: 47%;">
                                         <col style="width: 19%;">
-                                        <col style="width: 19%;">
                                     </colgroup>
                                     <thead>
                                         <tr>
                                             <th>Código</th>
                                             <th>Nombre</th>
-                                            <th class="text-end">Cupo</th>
                                             <th class="text-end">Pendiente</th>
                                         </tr>
                                     </thead>
@@ -861,7 +854,6 @@
                                             style="cursor: pointer;">
                                             <td class="text-center fw-bold">{{ prov.codigo }}</td>
                                             <td>{{ prov.nombre }}</td>
-                                            <td class="text-end">{{ prov.cupo | currency:'USD':'symbol':'1.2-2' }}</td>
                                             <td class="text-end text-danger fw-bold">{{ prov.valor |
                                                 currency:'USD':'symbol':'1.2-2' }}</td>
                                         </tr>
