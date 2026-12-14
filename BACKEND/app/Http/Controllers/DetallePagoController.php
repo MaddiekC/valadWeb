@@ -347,7 +347,7 @@ class DetallePagoController extends Controller
                     'ca_antes'      => isset($det->CA) ? (int)$det->CA : null,
                     'ca_despues'    => $ca !== null ? ((!empty($ca) && $ca != '0' && $ca !== false) ? 1 : 0) : (isset($det->CA) ? (int)$det->CA : null),
                     'usuario'       => substr(auth()->user()->name ?? 'Sistema', 0, 60),
-                    'equipo'        => substr((string)(gethostname() ?: ''), 0, 50) ?: null,
+                    'equipo'        => $this->obtenerEquipoCliente($request),
                     'origen'        => 'valadWeb',
                 ]);
             } catch (\Exception $audEx) {
@@ -445,7 +445,7 @@ class DetallePagoController extends Controller
                     'ca_antes'      => isset($det->CA) ? (int)$det->CA : null,
                     'ca_despues'    => null,
                     'usuario'       => substr(auth()->user()->name ?? 'Sistema', 0, 60),
-                    'equipo'        => substr((string)(gethostname() ?: ''), 0, 50) ?: null,
+                    'equipo'        => $this->obtenerEquipoCliente($request),
                     'origen'        => 'valadWeb',
                 ]);
             } catch (\Exception $audEx) {
@@ -552,7 +552,7 @@ class DetallePagoController extends Controller
 
             // 4. Marcar la cabecera con estado 'A' (Anulado)
             DB::connection('dynamic')->table('ERP_Cxp_AutorizaPagos')
-                ->where('Id_fila', $cabecera->Id_fila)
+                ->where('id_fila', $cabecera->id_fila)
                 ->update(['Estado' => 'A']);
 
             DB::connection('dynamic')->commit();
@@ -574,7 +574,7 @@ class DetallePagoController extends Controller
                     'ca_antes'      => null,
                     'ca_despues'    => null,
                     'usuario'       => substr(auth()->user()->name ?? 'Sistema', 0, 60),
-                    'equipo'        => substr((string)(gethostname() ?: ''), 0, 50) ?: null,
+                    'equipo'        => $this->obtenerEquipoCliente($request),
                     'origen'        => 'valadWeb',
                 ]);
             } catch (\Exception $audEx) {
@@ -637,7 +637,7 @@ class DetallePagoController extends Controller
             $insertados = 0;
             $audLogRows = [];
             $audUsuario = substr(auth()->user()->name ?? 'Sistema', 0, 60);
-            $audEquipo = substr((string)(gethostname() ?: ''), 0, 50) ?: null;
+            $audEquipo = $this->obtenerEquipoCliente($request);
 
             foreach ($detalles as $det) {
                 $detCodigo = $det['codigo'] ?? '';
@@ -935,7 +935,7 @@ class DetallePagoController extends Controller
                 'int_con' => $primerDetalle['int_con'] ?? ($primerDetalle['int_con'] ?? 0),
                 'Estado' => substr((string)$estado, 0, 1),
                 'Fecha_Registro' => $fechaRegistro,
-                'Equipo_Registro' => substr((string)gethostname(), 0, 50),
+                'Equipo_Registro' => $this->obtenerEquipoCliente($request),
                 'Usuario_Registro' => substr((string)(auth()->user()->name ?? 'Sistema'), 0, 30)
             ], 'id_fila');
 
@@ -947,7 +947,7 @@ class DetallePagoController extends Controller
 
             // ── Preparar datos de auditoría ───────────────────────────────────
             $audUsuario  = auth()->user()->name ?? 'Sistema';
-            $audEquipo   = gethostname() ?: null;
+            $audEquipo   = $this->obtenerEquipoCliente($request);
             $audDetRows  = [];
 
             // Insertar Detalles en ERP_Cxp_AutorizaPagos_Det con el Numero real de la cabecera

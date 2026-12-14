@@ -52,4 +52,34 @@ class Controller extends BaseController
 
         \Illuminate\Support\Facades\DB::purge('dynamic');
     }
+
+    /**
+     * Resuelve el nombre (o IP) del equipo cliente que realiza la petición.
+     * Nunca devuelve null ni cadena vacía (respaldo final: 'DESCONOCIDO').
+     */
+    protected function obtenerEquipoCliente(\Illuminate\Http\Request $request): string
+    {
+        $ip = trim((string)($request->ip() ?? ''));
+
+        if ($ip === '' || $ip === '127.0.0.1' || $ip === '::1') {
+            $serverHost = trim((string)(gethostname() ?: ''));
+            return $serverHost !== '' ? substr($serverHost, 0, 50) : 'DESCONOCIDO';
+        }
+
+        $host = @gethostbyaddr($ip);
+        if (is_string($host)) {
+            $host = trim($host);
+            if ($host !== '' && $host !== $ip && !filter_var($host, FILTER_VALIDATE_IP)) {
+                $shortHost = trim(explode('.', $host)[0]);
+                if ($shortHost !== '') {
+                    return substr($shortHost, 0, 50);
+                }
+            }
+            if ($host !== '') {
+                return substr($host, 0, 50);
+            }
+        }
+
+        return $ip !== '' ? substr($ip, 0, 50) : 'DESCONOCIDO';
+    }
 }

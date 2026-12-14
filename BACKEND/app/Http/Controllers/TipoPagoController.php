@@ -12,10 +12,6 @@ class TipoPagoController extends Controller
     {
         $empresaId = $request->query('empresa_id');
         $codigoProveedor = $request->query('codigo_proveedor') ?: $request->query('codigo');
-        $fechaCorte = $request->query('fechaCorte') ?: $request->query('fecha_corte') ?: $request->query('fecha_fin');
-        if ($fechaCorte) {
-            $fechaCorte = substr(trim($fechaCorte), 0, 10);
-        }
 
         // Conexión dinámica
         $this->configurarConexionDinamica2($empresaId ? (int)$empresaId : null);
@@ -85,10 +81,6 @@ class TipoPagoController extends Controller
                 ->whereRaw("({$saldoCuotaExpr}) > 0")
                 ->whereRaw("{$saldoPendienteExpr} > 0");
 
-            if ($fechaCorte) {
-                $subqueryDeudas->whereRaw("{$vencimientoExpr} <= ?", [$fechaCorte . ' 23:59:59']);
-            }
-
             $subqueryDeudas->groupBy('cpd.codigo');
 
             $query = DB::connection('dynamic')
@@ -124,10 +116,6 @@ class TipoPagoController extends Controller
     public function autPagosHist(Request $request)
     {
         $empresaId = $request->query('empresa_id');
-        $fechaCorte = $request->query('fechaCorte') ?: $request->query('fecha_fin');
-        if ($fechaCorte) {
-            $fechaCorte = substr(trim($fechaCorte), 0, 10);
-        }
         $codigoProveedor = $request->query('codigo');
 
         // Conexión dinámica
@@ -151,15 +139,11 @@ class TipoPagoController extends Controller
                 });
             }
 
-            if ($fechaCorte) {
-                $query->whereRaw("autPagos.FechaCorte <= ?", [$fechaCorte . ' 23:59:59']);
-            }
 
             $facDeud = $query->select([
                 'autPagos.Id_fila as id_fila',
                 'autPagos.id_cia as id_cia',
                 'autPagos.Numero as numero',
-                'autPagos.FechaCorte as fechacorte',
                 'autPagos.cuenta as cuenta',
                 'autPagos.Estado as estado',
                 'autPagos.Fecha_Registro as Fecha_Registro',
@@ -349,7 +333,7 @@ class TipoPagoController extends Controller
                     'ca_antes'      => isset($det->CA) ? (int)$det->CA : null,
                     'ca_despues'    => $ca !== null ? ((!empty($ca) && $ca != '0' && $ca !== false) ? 1 : 0) : (isset($det->CA) ? (int)$det->CA : null),
                     'usuario'       => substr(auth()->user()->name ?? 'Sistema', 0, 60),
-                    'equipo'        => substr((string)(gethostname() ?: ''), 0, 50) ?: null,
+                    'equipo'        => $this->obtenerEquipoCliente($request),
                     'origen'        => 'valadWeb',
                 ]);
             } catch (\Exception $audEx) {
@@ -447,7 +431,7 @@ class TipoPagoController extends Controller
                     'ca_antes'      => isset($det->CA) ? (int)$det->CA : null,
                     'ca_despues'    => null,
                     'usuario'       => substr(auth()->user()->name ?? 'Sistema', 0, 60),
-                    'equipo'        => substr((string)(gethostname() ?: ''), 0, 50) ?: null,
+                    'equipo'        => $this->obtenerEquipoCliente($request),
                     'origen'        => 'valadWeb',
                 ]);
             } catch (\Exception $audEx) {
@@ -554,7 +538,7 @@ class TipoPagoController extends Controller
 
             // 4. Marcar la cabecera con estado 'A' (Anulado)
             DB::connection('dynamic')->table('ERP_Cxp_AutorizaPagos')
-                ->where('Id_fila', $cabecera->Id_fila)
+                ->where('id_fila', $cabecera->id_fila)
                 ->update(['Estado' => 'A']);
 
             DB::connection('dynamic')->commit();
@@ -576,7 +560,7 @@ class TipoPagoController extends Controller
                     'ca_antes'      => null,
                     'ca_despues'    => null,
                     'usuario'       => substr(auth()->user()->name ?? 'Sistema', 0, 60),
-                    'equipo'        => substr((string)(gethostname() ?: ''), 0, 50) ?: null,
+                    'equipo'        => $this->obtenerEquipoCliente($request),
                     'origen'        => 'valadWeb',
                 ]);
             } catch (\Exception $audEx) {
@@ -639,7 +623,7 @@ class TipoPagoController extends Controller
             $insertados = 0;
             $audLogRows = [];
             $audUsuario = substr(auth()->user()->name ?? 'Sistema', 0, 60);
-            $audEquipo = substr((string)(gethostname() ?: ''), 0, 50) ?: null;
+            $audEquipo = $this->obtenerEquipoCliente($request);
 
             foreach ($detalles as $det) {
                 $detCodigo = $det['codigo'] ?? '';
@@ -746,14 +730,6 @@ class TipoPagoController extends Controller
     public function autPagosAp(Request $request)
     {
         $empresaId = $request->query('empresa_id');
-        $fechaFin = $request->query('fecha_fin');
-        $fechaCorte = $request->query('fechaCorte') ?: $request->query('fecha_corte') ?: $request->query('fecha_fin');
-        if ($fechaCorte) {
-            $fechaCorte = substr(trim($fechaCorte), 0, 10);
-        }
-        if ($fechaFin) {
-            $fechaFin = substr(trim($fechaFin), 0, 10);
-        }
         $codigoProveedor = $request->query('codigo') ?: $request->query('codigo_proveedor');
         $valorTotal = $request->query('valor');
 
@@ -822,9 +798,6 @@ class TipoPagoController extends Controller
                 ->whereRaw("({$saldoCuotaExpr}) > 0")
                 ->whereRaw("{$saldoPendienteExpr} > 0");
 
-            if ($fechaCorte && !$fechaFin) {
-                $query->whereRaw("{$vencimientoExpr} <= ?", [$fechaCorte . ' 23:59:59']);
-            }
             if ($codigoProveedor) {
                 $query->where('cpd.codigo', '=', $codigoProveedor);
             }
@@ -860,10 +833,6 @@ class TipoPagoController extends Controller
     {
         $empresaId = $request->input('empresa_id');
         $numero = $request->input('numero');
-        $fechaCorte = $request->input('fechaCorte') ?: $request->input('fecha_corte') ?: date('Y-m-d');
-        if ($fechaCorte) {
-            $fechaCorte = substr(trim($fechaCorte), 0, 10);
-        }
         $tipoCorte = $request->input('tipoCorte') ?: $request->input('tipo_corte') ?: '2';
         $cuenta = $request->input('cuenta') ?: '';
         $estado = $request->input('Estado') ?: $request->input('estado') ?: 'C';
@@ -930,14 +899,13 @@ class TipoPagoController extends Controller
             $idCabecera = DB::connection('dynamic')->table('ERP_Cxp_AutorizaPagos')->insertGetId([
                 'id_cia' => $idCia ?? 0,
                 'Numero' => !empty($numero) ? (int)$numero : 0,
-                'FechaCorte' => $fechaCorte ? ($fechaCorte . ' 00:00:00') : date('Y-m-d 00:00:00'),
                 'TipoCorte' => substr((string)$tipoCorte, 0, 1),
                 'cuenta' => substr((string)$cuenta, 0, 20),
                 'Id_contable' => $primerDetalle['id_contable'] ?? ($primerDetalle['Id_contable'] ?? 0),
                 'int_con' => $primerDetalle['int_con'] ?? ($primerDetalle['int_con'] ?? 0),
                 'Estado' => substr((string)$estado, 0, 1),
                 'Fecha_Registro' => $fechaRegistro,
-                'Equipo_Registro' => substr((string)gethostname(), 0, 50),
+                'Equipo_Registro' => $this->obtenerEquipoCliente($request),
                 'Usuario_Registro' => substr((string)(auth()->user()->name ?? 'Sistema'), 0, 30)
             ], 'id_fila');
 
@@ -949,7 +917,7 @@ class TipoPagoController extends Controller
 
             // ── Preparar datos de auditoría ───────────────────────────────────
             $audUsuario  = auth()->user()->name ?? 'Sistema';
-            $audEquipo   = gethostname() ?: null;
+            $audEquipo   = $this->obtenerEquipoCliente($request);
             $audDetRows  = [];
 
             // Insertar Detalles en ERP_Cxp_AutorizaPagos_Det con el Numero real de la cabecera
@@ -1035,7 +1003,6 @@ class TipoPagoController extends Controller
                     'id_empresa'  => (int)$empresaId,
                     'id_cia'      => $idCia ? (int)$idCia : null,
                     'numero'      => $numeroReal,
-                    'fecha_corte' => $fechaCorte ?: null,
                     'cuenta'      => substr((string)$cuenta, 0, 20) ?: null,
                     'estado'      => substr((string)$estado, 0, 1) ?: null,
                     'usuario'     => substr($audUsuario, 0, 60),
